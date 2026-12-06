@@ -25,6 +25,15 @@ class LMSProgram(AuthoredDocument, Document):
 		refuse_unpermitted_publish(self, _("Only a Moderator can publish or unpublish a program."))
 		self.description = sanitize_html(self.description or "")
 		self.tests_overview = sanitize_html(self.tests_overview or "")
+		self.validate_details_pdf_url()
+
+	def validate_details_pdf_url(self):
+		url = (self.details_pdf_url or "").strip()
+		if url and not url.startswith("https://drive.google.com/"):
+			frappe.throw(
+				_("The class details PDF must be a Google Drive link (https://drive.google.com/...).")
+			)
+		self.details_pdf_url = url
 		self.validate_program_courses()
 		self.validate_program_members()
 		self.update_count()

@@ -36,6 +36,7 @@
     <p class="pg-eyebrow">Programme</p>
     <h1>{{ program.title }}</h1>
     {% if program.tagline %}<p class="pg-tagline">{{ program.tagline }}</p>{% endif %}
+    {% if program.details_pdf_url %}<a class="pg-cta" href="{{ program.details_pdf_url }}" target="_blank" rel="noopener" style="margin-right:10px;">Class details (PDF)</a>{% endif %}
     {% if courses %}<a class="pg-cta" href="/lms/courses/{{ courses[0].name }}">Start learning</a>{% endif %}
   </header>
 

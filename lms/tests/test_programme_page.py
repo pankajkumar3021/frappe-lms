@@ -113,3 +113,29 @@ class TestProgrammeSubjects(FrappeTestCase):
 		self.assertEqual(subjects["Science"], science)
 		self.assertEqual(subjects["Social Science"], social)
 		self.assertIsNone(subjects["English"])
+
+
+class TestProgrammeDetailsPdf(FrappeTestCase):
+	def test_details_pdf_must_be_a_drive_link(self):
+		program = frappe.get_doc(
+			{"doctype": "LMS Program", "title": f"Pdf Link {frappe.generate_hash(length=6)}"}
+		).insert()
+		program.details_pdf_url = "https://example.com/brochure.pdf"
+		with self.assertRaises(frappe.ValidationError):
+			program.save()
+
+	def test_drive_link_is_kept_and_shown_on_the_page(self):
+		from lms.www import programme
+
+		program = frappe.get_doc(
+			{
+				"doctype": "LMS Program",
+				"title": f"Pdf Drive {frappe.generate_hash(length=6)}",
+				"published": 1,
+				"details_pdf_url": "https://drive.google.com/file/d/abc123/view",
+			}
+		).insert()
+		frappe.form_dict.program_name = program.name
+		context = frappe._dict()
+		programme.get_context(context)
+		self.assertEqual(context.program["details_pdf_url"], "https://drive.google.com/file/d/abc123/view")

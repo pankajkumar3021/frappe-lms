@@ -25,7 +25,16 @@ def get_context(context):
 	program = frappe.db.get_value(
 		"LMS Program",
 		name,
-		["name", "title", "published", "tagline", "description", "highlights", "tests_overview"],
+		[
+			"name",
+			"title",
+			"published",
+			"tagline",
+			"description",
+			"highlights",
+			"tests_overview",
+			"details_pdf_url",
+		],
 		as_dict=True,
 	)
 	if not program or not program.published:
@@ -49,6 +58,7 @@ def get_context(context):
 		"description": program.description or "",
 		"highlights": [line.strip() for line in (program.highlights or "").splitlines() if line.strip()],
 		"tests_overview": program.tests_overview or STANDARD_TESTS_OVERVIEW,
+		"details_pdf_url": program.details_pdf_url or "",
 	}
 	context.courses = courses
 
