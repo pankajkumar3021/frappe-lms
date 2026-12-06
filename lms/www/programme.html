@@ -55,20 +55,20 @@
   {% endif %}
 
   <section>
-    <h2>Courses</h2>
-    {% if courses %}
+    <h2>Subjects</h2>
     <div class="pg-courses">
-      {% for course in courses %}
+      {% for subject in subjects %}
       <article class="pg-course">
-        <h3><a href="/lms/courses/{{ course.name }}">{{ course.title }}</a></h3>
-        {% if course.short_introduction %}<p>{{ course.short_introduction }}</p>{% endif %}
-        <a class="pg-link" href="/lms/courses/{{ course.name }}">Open course &rarr;</a>
+        <h3>{% if subject.course %}<a href="/lms/courses/{{ subject.course.name }}">{{ subject.label }}</a>{% else %}{{ subject.label }}{% endif %}</h3>
+        {% if subject.course %}
+          {% if subject.course.short_introduction %}<p>{{ subject.course.short_introduction }}</p>{% else %}<p>Full course with chapter-wise lessons.</p>{% endif %}
+          <a class="pg-link" href="/lms/courses/{{ subject.course.name }}">Open course &rarr;</a>
+        {% else %}
+          <p>Part of the CBSE syllabus for this class. Course coming soon.</p>
+        {% endif %}
       </article>
       {% endfor %}
     </div>
-    {% else %}
-    <p class="pg-empty">Courses for this programme will be listed here soon.</p>
-    {% endif %}
   </section>
 
   <section>

@@ -86,3 +86,30 @@ class TestProgrammeIndex(FrappeTestCase):
 		names = [p.name for p in context.programmes]
 		self.assertIn(published.name, names)
 		self.assertNotIn(draft.name, names)
+
+
+class TestProgrammeSubjects(FrappeTestCase):
+	def test_class_lists_every_subject_of_the_master_syllabus(self):
+		from lms.www import programme
+
+		subjects = programme.subjects_for("Class 10", [])
+		self.assertEqual(
+			[s["label"] for s in subjects], ["Mathematics", "English", "Science", "Social Science"]
+		)
+		self.assertTrue(all(s["course"] is None for s in subjects))
+
+	def test_science_stream_lists_its_subjects(self):
+		from lms.www import programme
+
+		labels = [s["label"] for s in programme.subjects_for("Class 12", [])]
+		self.assertEqual(labels, ["Physics", "Chemistry", "Mathematics", "Biology"])
+
+	def test_published_course_is_matched_to_its_subject_only(self):
+		from lms.www import programme
+
+		science = frappe._dict(name="class-10-science", title="Class 10-Science")
+		social = frappe._dict(name="class-10-social-science", title="Class 10-Social Science")
+		subjects = {s["label"]: s["course"] for s in programme.subjects_for("Class 10", [social, science])}
+		self.assertEqual(subjects["Science"], science)
+		self.assertEqual(subjects["Social Science"], social)
+		self.assertIsNone(subjects["English"])
