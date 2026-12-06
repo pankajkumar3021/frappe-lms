@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import sanitize_html
 
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.permissions import has_authored_content_permission, refuse_unpermitted_publish
@@ -22,6 +23,17 @@ class LMSProgram(AuthoredDocument, Document):
 	def validate(self):
 		# Only a Moderator takes a program live or down; instructors edit the rest.
 		refuse_unpermitted_publish(self, _("Only a Moderator can publish or unpublish a program."))
+		self.description = sanitize_html(self.description or "")
+		self.tests_overview = sanitize_html(self.tests_overview or "")
+		self.validate_details_pdf_url()
+
+	def validate_details_pdf_url(self):
+		url = (self.details_pdf_url or "").strip()
+		if url and not url.startswith("https://drive.google.com/"):
+			frappe.throw(
+				_("The class details PDF must be a Google Drive link (https://drive.google.com/...).")
+			)
+		self.details_pdf_url = url
 		self.validate_program_courses()
 		self.validate_program_members()
 		self.update_count()

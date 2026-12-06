@@ -77,6 +77,66 @@
    "fieldtype": "Section Break"
   },
   {
+   "fieldname": "tagline",
+   "fieldtype": "Small Text",
+   "label": "Tagline",
+   "description": "One line shown under the programme title on its details page.",
+   "hidden": 0,
+   "reqd": 0,
+   "in_list_view": 0,
+   "in_standard_filter": 0,
+   "translatable": 0,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Text Editor",
+   "label": "Description",
+   "description": "Shown on the programme details page.",
+   "hidden": 0,
+   "reqd": 0,
+   "in_list_view": 0,
+   "in_standard_filter": 0,
+   "translatable": 0,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "highlights",
+   "fieldtype": "Small Text",
+   "label": "Highlights",
+   "description": "One highlight per line.",
+   "hidden": 0,
+   "reqd": 0,
+   "in_list_view": 0,
+   "in_standard_filter": 0,
+   "translatable": 0,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "tests_overview",
+   "fieldtype": "Text Editor",
+   "label": "Tests Overview",
+   "description": "How the programme's tests work. Left blank, the details page shows the standard text.",
+   "hidden": 0,
+   "reqd": 0,
+   "in_list_view": 0,
+   "in_standard_filter": 0,
+   "translatable": 0,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "details_pdf_url",
+   "fieldtype": "Data",
+   "label": "Class Details PDF (Google Drive link)",
+   "description": "Google Drive link to the PDF with all details for this class. Shared as 'Anyone with the link: Viewer'.",
+   "hidden": 0,
+   "reqd": 0,
+   "in_list_view": 0,
+   "in_standard_filter": 0,
+   "translatable": 0,
+   "print_hide": 1
+  },
+  {
    "fieldname": "course_count",
    "fieldtype": "Int",
    "in_list_view": 1,

@@ -1,0 +1,131 @@
+{
+  "source": "cbse/cbse_syllabus_2026-27.yml",
+  "programmes": {
+    "Class 6": [
+      {
+        "key": "mathematics",
+        "label": "Mathematics"
+      },
+      {
+        "key": "english",
+        "label": "English"
+      },
+      {
+        "key": "science",
+        "label": "Science"
+      },
+      {
+        "key": "social_science",
+        "label": "Social Science"
+      }
+    ],
+    "Class 7": [
+      {
+        "key": "mathematics",
+        "label": "Mathematics"
+      },
+      {
+        "key": "english",
+        "label": "English"
+      },
+      {
+        "key": "science",
+        "label": "Science"
+      },
+      {
+        "key": "social_science",
+        "label": "Social Science"
+      }
+    ],
+    "Class 8": [
+      {
+        "key": "mathematics",
+        "label": "Mathematics"
+      },
+      {
+        "key": "english",
+        "label": "English"
+      },
+      {
+        "key": "science",
+        "label": "Science"
+      },
+      {
+        "key": "social_science",
+        "label": "Social Science"
+      }
+    ],
+    "Class 9": [
+      {
+        "key": "mathematics",
+        "label": "Mathematics"
+      },
+      {
+        "key": "english",
+        "label": "English"
+      },
+      {
+        "key": "science",
+        "label": "Science"
+      },
+      {
+        "key": "social_science",
+        "label": "Social Science"
+      }
+    ],
+    "Class 10": [
+      {
+        "key": "mathematics",
+        "label": "Mathematics"
+      },
+      {
+        "key": "english",
+        "label": "English"
+      },
+      {
+        "key": "science",
+        "label": "Science"
+      },
+      {
+        "key": "social_science",
+        "label": "Social Science"
+      }
+    ],
+    "Class 11": [
+      {
+        "key": "physics",
+        "label": "Physics"
+      },
+      {
+        "key": "chemistry",
+        "label": "Chemistry"
+      },
+      {
+        "key": "mathematics",
+        "label": "Mathematics"
+      },
+      {
+        "key": "biology",
+        "label": "Biology"
+      }
+    ],
+    "Class 12": [
+      {
+        "key": "physics",
+        "label": "Physics"
+      },
+      {
+        "key": "chemistry",
+        "label": "Chemistry"
+      },
+      {
+        "key": "mathematics",
+        "label": "Mathematics"
+      },
+      {
+        "key": "biology",
+        "label": "Biology"
+      }
+    ]
+  }
+}

@@ -46,6 +46,8 @@ export interface Programme {
 	classes: string
 	icon: string
 	tone: 'purple' | 'indigo' | 'green' | 'sky'
+	// Where the card leads. Left out, it scrolls to the course list.
+	href?: string
 }
 
 // The four cards under the hero.
@@ -61,6 +63,7 @@ export const programmes: Programme[] = [
 		classes: 'Class 9–10 · Boards',
 		icon: icons.paper,
 		tone: 'indigo',
+		href: '/programmes',
 	},
 	{
 		name: 'Launch Pad',

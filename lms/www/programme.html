@@ -1,0 +1,119 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ program.title }}{% endblock %}
+
+{% block page_content %}
+{% macro feature_icon(name) -%}
+{%- if name == "tests" -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l1.5 1.5L12.5 7M8 15h8"/></svg>
+{%- elif name == "practice" -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>
+{%- elif name == "doubts" -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg>
+{%- elif name == "improvement" -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>
+{%- else -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>
+{%- endif -%}
+{%- endmacro %}
+
+<style>
+  .pg { font-family: inherit; color: #111827; }
+  .pg-hero { background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #3b82f6 100%); color: #fff; border-radius: 16px; padding: 48px 32px; margin-bottom: 32px; }
+  .pg-eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; opacity: .85; margin: 0 0 8px; }
+  .pg-hero h1 { color: #fff; font-size: 2.4rem; line-height: 1.2; margin: 0 0 12px; }
+  .pg-tagline { font-size: 1.15rem; opacity: .95; margin: 0 0 20px; max-width: 640px; }
+  .pg-cta { display: inline-block; background: #fff; color: #1d4ed8; font-weight: 600; padding: 12px 22px; border-radius: 10px; text-decoration: none; }
+  .pg-cta:hover { background: #eff6ff; }
+  .pg h2 { font-size: 1.5rem; margin: 36px 0 14px; }
+  .pg-description { font-size: 1.05rem; line-height: 1.7; color: #374151; }
+  .pg-highlights { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .pg-highlights li { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; }
+  .pg-highlights li::before { content: "\2713"; color: #16a34a; font-weight: 700; margin-right: 8px; }
+  .pg-courses { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .pg-course { border: 1px solid #e5e7eb; border-top: 4px solid #1d4ed8; border-radius: 12px; padding: 20px; background: #fff; display: flex; flex-direction: column; }
+  .pg-course h3 { margin: 0 0 8px; font-size: 1.15rem; }
+  .pg-course h3 a { color: #111827; text-decoration: none; }
+  .pg-course p { color: #4b5563; margin: 0 0 16px; flex: 1; }
+  .pg-course a.pg-link { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+  .pg-tests { background: #f5f3ff; border-radius: 14px; padding: 24px 28px; color: #374151; line-height: 1.7; }
+  .pg-footer { margin-top: 40px; background: #111827; color: #e5e7eb; border-radius: 16px; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+  .pg-footer h2 { color: #fff; margin: 0 0 6px; font-size: 1.3rem; }
+  .pg-footer p { margin: 0; opacity: .85; }
+  .pg-footer a { background: #3b82f6; color: #fff; font-weight: 600; padding: 12px 22px; border-radius: 10px; text-decoration: none; }
+  .pg-empty { color: #6b7280; font-style: italic; }
+  .pg-features { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e5e7eb; }
+  .pg-feature { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; font-size: .9rem; color: #111827; text-decoration: none; background: #f9fafb; }
+  .pg-feature svg { width: 22px; height: 22px; flex: none; }
+  .pg-feature:hover { background: #eff6ff; }
+  .pg-feature.is-soon { color: #9ca3af; cursor: default; }
+  .pg-feature .pg-soon { font-size: .7rem; background: #e5e7eb; color: #6b7280; border-radius: 6px; padding: 1px 6px; }
+</style>
+
+<div class="pg" style="max-width:1040px;margin:0 auto;padding:24px 16px 40px;">
+  <p style="margin:0 0 12px;"><a href="/programmes">&larr; All programmes</a></p>
+  <header class="pg-hero">
+    <p class="pg-eyebrow">Programme</p>
+    <h1>{{ program.title }}</h1>
+    {% if program.tagline %}<p class="pg-tagline">{{ program.tagline }}</p>{% endif %}
+    {% if program.details_pdf_url %}
+    <a class="pg-cta" href="{{ program.details_pdf_url }}" target="_blank" rel="noopener" style="margin-right:10px;">Download class details (PDF)</a>
+    {% else %}
+    <span class="pg-cta" aria-disabled="true" style="margin-right:10px;opacity:.6;cursor:default;">Class details (PDF): Coming soon</span>
+    {% endif %}
+    {% if courses %}<a class="pg-cta" href="/lms/courses/{{ courses[0].name }}">Start learning</a>{% endif %}
+  </header>
+
+  {% if program.description %}
+  <section>
+    <div class="pg-description">{{ program.description | safe }}</div>
+  </section>
+  {% endif %}
+
+  {% if program.highlights %}
+  <section>
+    <h2>Highlights</h2>
+    <ul class="pg-highlights">
+      {% for line in program.highlights %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Subjects</h2>
+    <div class="pg-courses">
+      {% for subject in subjects %}
+      <article class="pg-course">
+        <h3>{% if subject.course %}<a href="/lms/courses/{{ subject.course.name }}">{{ subject.label }}</a>{% else %}{{ subject.label }}{% endif %}</h3>
+        {% if subject.course %}
+          {% if subject.course.short_introduction %}<p>{{ subject.course.short_introduction }}</p>{% else %}<p>Full course with chapter-wise lessons.</p>{% endif %}
+          <a class="pg-link" href="/lms/courses/{{ subject.course.name }}">Open course &rarr;</a>
+          <div class="pg-features">
+            <a class="pg-feature" href="/lms/courses/{{ subject.course.name }}">{{ feature_icon("tests") }}Tests</a>
+            <a class="pg-feature" href="/lms/courses/{{ subject.course.name }}">{{ feature_icon("practice") }}Custom Practice</a>
+            <span class="pg-feature is-soon">{{ feature_icon("doubts") }}Doubts <span class="pg-soon">Soon</span></span>
+            <span class="pg-feature is-soon">{{ feature_icon("improvement") }}Improvement Book <span class="pg-soon">Soon</span></span>
+            <a class="pg-feature" href="/lms/courses/{{ subject.course.name }}">{{ feature_icon("revision") }}Revision</a>
+          </div>
+        {% else %}
+          <p>Part of the CBSE syllabus for this class. Course coming soon.</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2>Tests</h2>
+    <div class="pg-tests">{{ program.tests_overview | safe }}</div>
+  </section>
+
+  <footer class="pg-footer">
+    <div>
+      <h2>Ready to begin?</h2>
+      <p>Open the first lesson of any chapter for free, then enrol when you are ready.</p>
+    </div>
+    {% if courses %}<a href="/lms/courses/{{ courses[0].name }}">Start learning</a>{% endif %}
+  </footer>
+</div>
+{% endblock %}
