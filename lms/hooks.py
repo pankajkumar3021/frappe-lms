@@ -315,6 +315,10 @@ website_route_rules = [
 		"from_route": "/courses/<course_name>/<certificate_id>",
 		"to_route": "certificate",
 	},
+	{
+		"from_route": "/programmes/<program_name>",
+		"to_route": "programme",
+	},
 ]
 
 website_redirects = [

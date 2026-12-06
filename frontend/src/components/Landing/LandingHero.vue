@@ -79,7 +79,7 @@
 			<a
 				v-for="programme in programmes"
 				:key="programme.name"
-				href="#courses"
+				:href="programme.href || '#courses'"
 				class="lp-programme"
 			>
 				<span :class="['lp-programme-icon', `is-${programme.tone}`]">

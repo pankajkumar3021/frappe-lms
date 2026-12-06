@@ -1,0 +1,36 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ program.title }}{% endblock %}
+
+{% block page_content %}
+<section style="max-width:880px;margin:0 auto;padding:24px 16px;">
+  <h1>{{ program.title }}</h1>
+  {% if program.tagline %}<p style="font-size:1.1rem;">{{ program.tagline }}</p>{% endif %}
+
+  {% if program.description %}
+  <div class="programme-description">{{ program.description | safe }}</div>
+  {% endif %}
+
+  {% if program.highlights %}
+  <h2>Highlights</h2>
+  <ul>
+    {% for line in program.highlights %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  <h2>Courses</h2>
+  {% if courses %}
+  {% for course in courses %}
+  <div style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:12px;">
+    <h3 style="margin:0 0 6px;"><a href="/lms/courses/{{ course.name }}">{{ course.title }}</a></h3>
+    {% if course.short_introduction %}<p style="margin:0;">{{ course.short_introduction }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  {% else %}
+  <p>Courses for this programme will be listed here soon.</p>
+  {% endif %}
+
+  <h2>Tests</h2>
+  <div class="programme-tests">{{ program.tests_overview | safe }}</div>
+</section>
+{% endblock %}
