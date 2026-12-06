@@ -39,6 +39,46 @@
 					</div>
 				</div>
 
+				<div class="space-y-5 pb-5">
+					<div class="text-lg-semibold text-ink-gray-9">
+						{{ __('Details page') }}
+					</div>
+					<FormControl
+						v-model="program.tagline"
+						:label="__('Tagline')"
+						type="text"
+						@change="dirty = true"
+					/>
+					<FormControl
+						v-model="program.description"
+						:label="__('Description')"
+						type="textarea"
+						:description="__('Shown on the programme details page. HTML is allowed.')"
+						@change="dirty = true"
+					/>
+					<FormControl
+						v-model="program.highlights"
+						:label="__('Highlights')"
+						type="textarea"
+						:description="__('One highlight per line.')"
+						@change="dirty = true"
+					/>
+					<FormControl
+						v-model="program.tests_overview"
+						:label="__('Tests overview')"
+						type="textarea"
+						:description="__('How the tests work. Left blank, the page shows the standard text.')"
+						@change="dirty = true"
+					/>
+					<FormControl
+						v-model="program.details_pdf_url"
+						:label="__('Class details PDF (Google Drive link)')"
+						type="text"
+						:description="__('Shared as Anyone with the link: Viewer. Must start with https://drive.google.com/')"
+						@change="dirty = true"
+					/>
+				</div>
+
 				<div class="pb-5">
 					<div class="flex items-center justify-between mt-5 mb-4">
 						<div class="text-lg-semibold text-ink-gray-9">
@@ -340,6 +380,11 @@ const program = ref<Program>({
 	enforce_course_order: false,
 	program_courses: [],
 	program_members: [],
+	tagline: '',
+	description: '',
+	highlights: '',
+	tests_overview: '',
+	details_pdf_url: '',
 })
 
 // This form owns its LMS Program resource instead of the parent's list resource

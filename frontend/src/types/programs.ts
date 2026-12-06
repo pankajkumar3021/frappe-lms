@@ -9,6 +9,11 @@ export interface Program {
     program_members: ProgramMember[];
     // Server-maintained rollups: present on a fetched program, absent on one the
     // form is still building.
+    tagline?: string;
+    description?: string;
+    highlights?: string;
+    tests_overview?: string;
+    details_pdf_url?: string;
     course_count?: number;
     member_count?: number;
 }
