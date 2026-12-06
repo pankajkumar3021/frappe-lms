@@ -63,7 +63,7 @@ export const programmes: Programme[] = [
 		classes: 'Class 9–10 · Boards',
 		icon: icons.paper,
 		tone: 'indigo',
-		href: '/programmes/Class%2010',
+		href: '/programmes',
 	},
 	{
 		name: 'Launch Pad',

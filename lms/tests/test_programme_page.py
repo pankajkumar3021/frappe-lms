@@ -65,3 +65,24 @@ class TestProgrammePage(FrappeTestCase):
 		self.program.db_set("published", 1)
 		context = self._context(self.program.name)
 		self.assertEqual(context.courses, [])
+
+
+class TestProgrammeIndex(FrappeTestCase):
+	def test_index_lists_only_published_programmes(self):
+		from lms.www import programmes
+
+		draft = frappe.get_doc(
+			{"doctype": "LMS Program", "title": f"Index Draft {frappe.generate_hash(length=6)}"}
+		).insert()
+		published = frappe.get_doc(
+			{
+				"doctype": "LMS Program",
+				"title": f"Index Live {frappe.generate_hash(length=6)}",
+				"published": 1,
+			}
+		).insert()
+		context = frappe._dict()
+		programmes.get_context(context)
+		names = [p.name for p in context.programmes]
+		self.assertIn(published.name, names)
+		self.assertNotIn(draft.name, names)

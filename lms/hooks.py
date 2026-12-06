@@ -316,6 +316,10 @@ website_route_rules = [
 		"to_route": "certificate",
 	},
 	{
+		"from_route": "/programmes",
+		"to_route": "programmes",
+	},
+	{
 		"from_route": "/programmes/<program_name>",
 		"to_route": "programme",
 	},
