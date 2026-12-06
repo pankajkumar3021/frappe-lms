@@ -3,34 +3,84 @@
 {% block title %}{{ program.title }}{% endblock %}
 
 {% block page_content %}
-<section style="max-width:880px;margin:0 auto;padding:24px 16px;">
-  <h1>{{ program.title }}</h1>
-  {% if program.tagline %}<p style="font-size:1.1rem;">{{ program.tagline }}</p>{% endif %}
+<style>
+  .pg { font-family: inherit; color: #111827; }
+  .pg-hero { background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #3b82f6 100%); color: #fff; border-radius: 16px; padding: 48px 32px; margin-bottom: 32px; }
+  .pg-eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; opacity: .85; margin: 0 0 8px; }
+  .pg-hero h1 { color: #fff; font-size: 2.4rem; line-height: 1.2; margin: 0 0 12px; }
+  .pg-tagline { font-size: 1.15rem; opacity: .95; margin: 0 0 20px; max-width: 640px; }
+  .pg-cta { display: inline-block; background: #fff; color: #1d4ed8; font-weight: 600; padding: 12px 22px; border-radius: 10px; text-decoration: none; }
+  .pg-cta:hover { background: #eff6ff; }
+  .pg h2 { font-size: 1.5rem; margin: 36px 0 14px; }
+  .pg-description { font-size: 1.05rem; line-height: 1.7; color: #374151; }
+  .pg-highlights { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .pg-highlights li { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; }
+  .pg-highlights li::before { content: "\2713"; color: #16a34a; font-weight: 700; margin-right: 8px; }
+  .pg-courses { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .pg-course { border: 1px solid #e5e7eb; border-top: 4px solid #1d4ed8; border-radius: 12px; padding: 20px; background: #fff; display: flex; flex-direction: column; }
+  .pg-course h3 { margin: 0 0 8px; font-size: 1.15rem; }
+  .pg-course h3 a { color: #111827; text-decoration: none; }
+  .pg-course p { color: #4b5563; margin: 0 0 16px; flex: 1; }
+  .pg-course a.pg-link { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+  .pg-tests { background: #f5f3ff; border-radius: 14px; padding: 24px 28px; color: #374151; line-height: 1.7; }
+  .pg-footer { margin-top: 40px; background: #111827; color: #e5e7eb; border-radius: 16px; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+  .pg-footer h2 { color: #fff; margin: 0 0 6px; font-size: 1.3rem; }
+  .pg-footer p { margin: 0; opacity: .85; }
+  .pg-footer a { background: #3b82f6; color: #fff; font-weight: 600; padding: 12px 22px; border-radius: 10px; text-decoration: none; }
+  .pg-empty { color: #6b7280; font-style: italic; }
+</style>
+
+<div class="pg" style="max-width:1040px;margin:0 auto;padding:24px 16px 40px;">
+  <header class="pg-hero">
+    <p class="pg-eyebrow">Programme</p>
+    <h1>{{ program.title }}</h1>
+    {% if program.tagline %}<p class="pg-tagline">{{ program.tagline }}</p>{% endif %}
+    {% if courses %}<a class="pg-cta" href="/lms/courses/{{ courses[0].name }}">Start learning</a>{% endif %}
+  </header>
 
   {% if program.description %}
-  <div class="programme-description">{{ program.description | safe }}</div>
+  <section>
+    <div class="pg-description">{{ program.description | safe }}</div>
+  </section>
   {% endif %}
 
   {% if program.highlights %}
-  <h2>Highlights</h2>
-  <ul>
-    {% for line in program.highlights %}<li>{{ line }}</li>{% endfor %}
-  </ul>
+  <section>
+    <h2>Highlights</h2>
+    <ul class="pg-highlights">
+      {% for line in program.highlights %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+  </section>
   {% endif %}
 
-  <h2>Courses</h2>
-  {% if courses %}
-  {% for course in courses %}
-  <div style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:12px;">
-    <h3 style="margin:0 0 6px;"><a href="/lms/courses/{{ course.name }}">{{ course.title }}</a></h3>
-    {% if course.short_introduction %}<p style="margin:0;">{{ course.short_introduction }}</p>{% endif %}
-  </div>
-  {% endfor %}
-  {% else %}
-  <p>Courses for this programme will be listed here soon.</p>
-  {% endif %}
+  <section>
+    <h2>Courses</h2>
+    {% if courses %}
+    <div class="pg-courses">
+      {% for course in courses %}
+      <article class="pg-course">
+        <h3><a href="/lms/courses/{{ course.name }}">{{ course.title }}</a></h3>
+        {% if course.short_introduction %}<p>{{ course.short_introduction }}</p>{% endif %}
+        <a class="pg-link" href="/lms/courses/{{ course.name }}">Open course &rarr;</a>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="pg-empty">Courses for this programme will be listed here soon.</p>
+    {% endif %}
+  </section>
 
-  <h2>Tests</h2>
-  <div class="programme-tests">{{ program.tests_overview | safe }}</div>
-</section>
+  <section>
+    <h2>Tests</h2>
+    <div class="pg-tests">{{ program.tests_overview | safe }}</div>
+  </section>
+
+  <footer class="pg-footer">
+    <div>
+      <h2>Ready to begin?</h2>
+      <p>Open the first lesson of any chapter for free, then enrol when you are ready.</p>
+    </div>
+    {% if courses %}<a href="/lms/courses/{{ courses[0].name }}">Start learning</a>{% endif %}
+  </footer>
+</div>
 {% endblock %}
