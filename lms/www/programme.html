@@ -56,7 +56,11 @@
     <p class="pg-eyebrow">Programme</p>
     <h1>{{ program.title }}</h1>
     {% if program.tagline %}<p class="pg-tagline">{{ program.tagline }}</p>{% endif %}
-    {% if program.details_pdf_url %}<a class="pg-cta" href="{{ program.details_pdf_url }}" target="_blank" rel="noopener" style="margin-right:10px;">Class details (PDF)</a>{% endif %}
+    {% if program.details_pdf_url %}
+    <a class="pg-cta" href="{{ program.details_pdf_url }}" target="_blank" rel="noopener" style="margin-right:10px;">Download class details (PDF)</a>
+    {% else %}
+    <span class="pg-cta" aria-disabled="true" style="margin-right:10px;opacity:.6;cursor:default;">Class details (PDF): Coming soon</span>
+    {% endif %}
     {% if courses %}<a class="pg-cta" href="/lms/courses/{{ courses[0].name }}">Start learning</a>{% endif %}
   </header>
 
