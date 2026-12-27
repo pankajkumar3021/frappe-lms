@@ -24,6 +24,15 @@ const landing = vi.hoisted(() => ({
 }))
 
 vi.mock('frappe-ui', () => ({
+	Dialog: {
+		props: ['modelValue', 'options'],
+		template: '<div v-if="modelValue" data-dialog><slot /></div>',
+	},
+	FormControl: {
+		props: ['modelValue', 'label'],
+		template: '<label>{{ label }}<input /></label>',
+	},
+	call: vi.fn(),
 	Button: {
 		props: ['route', 'variant', 'theme'],
 		emits: ['click'],
@@ -385,16 +394,17 @@ describe('Landing page', () => {
 		await flushPromises()
 
 		const register = (scope) =>
-			scope.findAll('a').filter((a) => a.text() === 'Register')
+			scope.findAll('button').filter((b) => b.text() === 'Register')
 		const header = wrapper.find('header.lp-nav')
 		expect(register(header)).toHaveLength(1)
-		expect(register(header)[0].attributes('href')).toBe('/login')
+		expect(header.find('a[href="/login"]').text()).toBe('Login')
+
+		await register(header)[0].trigger('click')
+		expect(document.querySelector('[data-dialog]')).not.toBeNull()
 
 		await wrapper.find('.lp-menu-button').trigger('click')
 		const menu = wrapper.find('#lp-mobile-menu')
 		expect(register(menu)).toHaveLength(1)
-		expect(register(menu)[0].attributes('href')).toBe('/login')
-		expect(menu.find('a[href="/login"]').exists()).toBe(true)
 		wrapper.unmount()
 	})
 })

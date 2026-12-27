@@ -69,9 +69,13 @@
 					<a href="/login" class="lp-btn-outline hidden sm:inline-flex">{{
 						__('Login')
 					}}</a>
-					<a href="/login" class="lp-btn-primary hidden sm:inline-flex">{{
-						__('Register')
-					}}</a>
+					<button
+						type="button"
+						class="lp-btn-primary hidden sm:inline-flex"
+						@click="registerOpen = true"
+					>
+						{{ __('Register') }}
+					</button>
 					<button
 						type="button"
 						class="lp-menu-button xl:hidden"
@@ -148,7 +152,13 @@
 			>
 				{{ link.label }}
 			</a>
-			<a href="/login" class="lp-btn-primary mt-3">{{ __('Register') }}</a>
+			<button
+				type="button"
+				class="lp-btn-primary mt-3"
+				@click="openRegisterFromMenu"
+			>
+				{{ __('Register') }}
+			</button>
 			<a href="/login" class="lp-btn-outline mt-2">{{ __('Login') }}</a>
 		</div>
 
@@ -257,11 +267,13 @@
 			</div>
 		</div>
 	</header>
+	<RegisterModal v-model="registerOpen" />
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { createResource } from 'frappe-ui'
+import RegisterModal from '@/components/Registration/RegisterModal.vue'
 import { safeUrl } from '@/utils/safeUrl'
 import { classroomCourses } from '@/pages/Landing/content'
 import type { LandingContent } from '@/pages/Landing/content'
@@ -282,6 +294,12 @@ const props = defineProps<{
 }>()
 
 const menuOpen = ref(false)
+const registerOpen = ref(false)
+
+function openRegisterFromMenu() {
+	menuOpen.value = false
+	registerOpen.value = true
+}
 const openPanel = ref<Panel | null>(null)
 const branchIndex = ref(0)
 
