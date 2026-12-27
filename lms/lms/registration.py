@@ -4,7 +4,10 @@
 """Online sign-up registration. The option lists live here once; the Student
 Registration DocType's Select options must equal them (see its test)."""
 
+import hashlib
+import hmac
 import re
+import secrets
 
 import frappe
 from frappe import _
@@ -234,3 +237,82 @@ def update_registration(
 def get_registration_team() -> list[dict]:
 	_require_team()
 	return _team_users()
+
+
+# One-time password for the registration popup. The OTP is stored only as a salted
+# hash, expires, and locks after too many wrong guesses. A verified mobile is held
+# briefly so the details step can check it.
+REG_OTP_TTL_SECONDS = 300
+REG_OTP_RESEND_SECONDS = 30
+REG_OTP_MAX_ATTEMPTS = 5
+REG_VERIFIED_TTL_SECONDS = 1800
+
+
+def _otp_key(mobile: str) -> str:
+	return f"lms:registration-otp:{mobile}"
+
+
+def _otp_cooldown_key(mobile: str) -> str:
+	return f"lms:registration-otp-cooldown:{mobile}"
+
+
+def _verified_key(mobile: str) -> str:
+	return f"lms:registration-verified:{mobile}"
+
+
+def _otp_digest(salt: str, otp: str) -> str:
+	return hashlib.sha256(f"{salt}:{otp}".encode()).hexdigest()
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=5, seconds=600)
+def send_registration_otp(contact_number: str) -> dict:
+	from lms.lms.whatsapp import send_otp
+
+	mobile = normalize_mobile(contact_number)
+	if frappe.cache.get_value(_otp_cooldown_key(mobile)):
+		frappe.throw(
+			_("Please wait a few seconds before requesting another OTP."),
+			frappe.ValidationError,
+		)
+
+	otp = f"{secrets.randbelow(10**6):06d}"
+	salt = secrets.token_hex(8)
+	send_otp(mobile, otp)
+
+	frappe.cache.set_value(
+		_otp_key(mobile),
+		{"salt": salt, "digest": _otp_digest(salt, otp), "attempts": 0},
+		expires_in_sec=REG_OTP_TTL_SECONDS,
+	)
+	frappe.cache.set_value(_otp_cooldown_key(mobile), 1, expires_in_sec=REG_OTP_RESEND_SECONDS)
+	return {"sent": True, "expires_in": REG_OTP_TTL_SECONDS}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=600)
+def verify_registration_otp(contact_number: str, otp: str) -> dict:
+	mobile = normalize_mobile(contact_number)
+	record = frappe.cache.get_value(_otp_key(mobile))
+	if not record:
+		frappe.throw(_("This OTP has expired. Request a new one."), frappe.ValidationError)
+
+	if record["attempts"] >= REG_OTP_MAX_ATTEMPTS:
+		frappe.cache.delete_value(_otp_key(mobile))
+		frappe.throw(_("Too many wrong attempts. Request a new OTP."), frappe.ValidationError)
+
+	candidate = _otp_digest(record["salt"], (otp or "").strip())
+	if not hmac.compare_digest(candidate, record["digest"]):
+		record["attempts"] += 1
+		frappe.cache.set_value(_otp_key(mobile), record, expires_in_sec=REG_OTP_TTL_SECONDS)
+		frappe.throw(_("Incorrect OTP. Try again."), frappe.ValidationError)
+
+	frappe.cache.delete_value(_otp_key(mobile))
+	frappe.cache.set_value(_verified_key(mobile), 1, expires_in_sec=REG_VERIFIED_TTL_SECONDS)
+	return {"verified": True, "expires_in": REG_VERIFIED_TTL_SECONDS}
+
+
+def is_mobile_verified(contact_number: str) -> bool:
+	"""True if this mobile passed verify_registration_otp within the last 30 minutes."""
+	mobile = normalize_mobile(contact_number)
+	return bool(frappe.cache.get_value(_verified_key(mobile)))
