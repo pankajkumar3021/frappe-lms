@@ -1,0 +1,74 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "student",
+  "student_name",
+  "class_name",
+  "text",
+  "received_at",
+  "reported"
+ ],
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student Name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "class_name",
+   "fieldtype": "Small Text",
+   "label": "Class Name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "text",
+   "fieldtype": "Code",
+   "label": "Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "received_at",
+   "fieldtype": "Datetime",
+   "label": "Received At",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reported",
+   "fieldtype": "Check",
+   "label": "Reported",
+   "default": "0",
+   "in_list_view": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-27 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Gradex Agent",
+ "name": "Gradex Feedback",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random"
+}
