@@ -40,6 +40,7 @@ services:
       gunicorn --chdir /home/frappe/frappe-bench/sites
       -b 0.0.0.0:8000 -w 4 --timeout 120
       --preload frappe.app:application
+    networks: [default, disha]
     healthcheck:
       # Frappe picks the site by host name, so the check must name the site.
       test: ["CMD", "curl", "-fsS", "-H", "Host: ${SITE_NAME:?set SITE_NAME in .env}", "http://127.0.0.1:8000/api/method/ping"]
@@ -65,6 +66,7 @@ services:
   worker:
     <<: *app
     command: bench worker --queue short,default,long
+    networks: [default, disha]
 
   scheduler:
     <<: *app
@@ -75,6 +77,12 @@ services:
     command: node /home/frappe/frappe-bench/apps/frappe/socketio.js
     ports:
       - "127.0.0.1:9000:9000"
+
+networks:
+  # Shared with Disha's AI container, which must not reach the database or Redis.
+  # The app takes its calls and the worker calls it.
+  disha:
+    name: lms-prod_disha
 
 volumes:
   db-data:

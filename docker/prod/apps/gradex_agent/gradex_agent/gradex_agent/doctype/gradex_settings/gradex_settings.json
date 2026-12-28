@@ -1,0 +1,103 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "owner_user",
+  "team",
+  "class_subjects",
+  "board_id",
+  "disha_member_id",
+  "done_lists",
+  "backlog_lists",
+  "standup_enabled",
+  "checkin_enabled",
+  "inbound_enabled",
+  "openclaw_url"
+ ],
+ "fields": [
+  {
+   "fieldname": "owner_user",
+   "fieldtype": "Link",
+   "label": "Owner User",
+   "options": "User"
+  },
+  {
+   "fieldname": "team",
+   "fieldtype": "Table",
+   "label": "Team",
+   "options": "Gradex Team Member"
+  },
+  {
+   "fieldname": "class_subjects",
+   "fieldtype": "Table",
+   "label": "Class Subjects",
+   "options": "Gradex Class Subject"
+  },
+  {
+   "fieldname": "board_id",
+   "fieldtype": "Data",
+   "label": "Board Id"
+  },
+  {
+   "fieldname": "disha_member_id",
+   "fieldtype": "Data",
+   "label": "Disha Member Id"
+  },
+  {
+   "fieldname": "done_lists",
+   "fieldtype": "Small Text",
+   "label": "Done Lists",
+   "default": "Completed\nCancelled"
+  },
+  {
+   "fieldname": "backlog_lists",
+   "fieldtype": "Small Text",
+   "label": "Backlog Lists",
+   "description": "Cards here are not reported for having no assignee, no due date or no progress.",
+   "default": "Inbox\nGrooming"
+  },
+  {
+   "fieldname": "standup_enabled",
+   "fieldtype": "Check",
+   "label": "Standup Enabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "checkin_enabled",
+   "fieldtype": "Check",
+   "label": "Checkin Enabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "inbound_enabled",
+   "fieldtype": "Check",
+   "label": "Inbound Enabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "openclaw_url",
+   "fieldtype": "Data",
+   "label": "Openclaw Url"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-28 09:00:00",
+ "modified_by": "Administrator",
+ "module": "Gradex Agent",
+ "name": "Gradex Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1
+}
