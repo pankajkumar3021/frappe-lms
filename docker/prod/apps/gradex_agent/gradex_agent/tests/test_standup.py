@@ -60,6 +60,8 @@ class TestStandup(IntegrationTestCase):
 		self.activity = {}  # card id -> datetime, member id -> datetime, or an exception
 		self.read = []
 		self.open_cards = self.patch("gradex_agent.trello.open_cards", lambda: self.cards)
+		self.checklists = {}  # card id -> Trello checklists
+		self.board_checklists = self.patch("gradex_agent.trello.board_checklists", lambda: self.checklists)
 		self.patch("gradex_agent.trello.human_activity", self.fake_activity)
 		self.dm = self.patch("gradex_agent.messaging.dm", self.fake_dm)
 
@@ -107,6 +109,34 @@ class TestStandup(IntegrationTestCase):
 		)
 		self.assertIn("Ravis", self.to(RAVI)[0])
 		self.assertNotIn("Late", self.to(RAVI)[0])
+
+	def test_reminder_names_the_next_unticked_item(self):
+		def item(name, pos, state="incomplete"):
+			return {"name": name, "pos": pos, "state": state}
+
+		self.cards = [card("a", "Clean-up"), card("b", "All ticked"), card("c", "No list")]
+		self.checklists = {
+			"a": [
+				{"pos": 2, "checkItems": [item("Later list", 1)]},
+				{"pos": 1, "checkItems": [item("Third", 30), item("Done one", 10, "complete"), item("Second\nstep", 20)]},
+			],
+			"b": [{"pos": 1, "checkItems": [item("Finished", 1, "complete")]}],
+		}
+
+		standup.run(NOW)
+
+		lines = self.to(ASHA)[0].splitlines()
+		self.assertIn("next: Second step", next(line for line in lines if "Clean-up" in line))
+		self.assertNotIn("next:", next(line for line in lines if "All ticked" in line))
+		self.assertNotIn("next:", next(line for line in lines if "No list" in line))
+
+	def test_reminders_still_go_out_without_checklists(self):
+		self.cards = [card("a", "Clean-up")]
+		self.board_checklists.side_effect = TrelloError("down")
+
+		standup.run(NOW)
+
+		self.assertIn("Clean-up", self.to(ASHA)[0])
 
 	def test_shared_card_is_in_both_messages(self):
 		self.cards = [card("shared", members=["masha", "mravi"])]
