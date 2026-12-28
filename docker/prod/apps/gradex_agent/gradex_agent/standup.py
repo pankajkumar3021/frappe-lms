@@ -22,6 +22,7 @@ REASONS = {
 MAX_FAILURES = 3
 MAX_SECONDS = 150
 MAX_NAMES = 3
+MAX_ITEM = 100
 
 
 def run(now: datetime | None = None) -> None:
@@ -48,11 +49,12 @@ def run(now: datetime | None = None) -> None:
 def _remind(cards: list, members: dict[str, str], now: datetime) -> list[str]:
 	"""DM each member their open cards. Returns the users it could not reach."""
 	failed = []
+	checklists = _checklists()
 	for user in dict.fromkeys(members.values()):
 		mine = [c for c in cards if not c.done and any(members.get(m) == user for m in c.member_ids)]
 		if not mine:
 			continue
-		lines = [_reminder_line(c, now) for c in mine]
+		lines = [_reminder_line(c, now, checklists.get(c.id, [])) for c in mine]
 		text = "\n".join(
 			["Good morning. Your tasks today:", *lines, "Do you need any help? Just reply here."]
 		)
@@ -65,11 +67,32 @@ def _remind(cards: list, members: dict[str, str], now: datetime) -> list[str]:
 	return failed
 
 
-def _reminder_line(card, now: datetime) -> str:
+def _checklists() -> dict[str, list[dict]]:
+	"""The next task is an extra: reminders still go out if Trello will not give the checklists."""
+	try:
+		return trello.board_checklists()
+	except trello.TrelloError:
+		frappe.log_error("Standup: could not read Trello checklists")
+		return {}
+
+
+def _reminder_line(card, now: datetime, checklists: list[dict]) -> str:
 	if not card.due:
-		return f"- {card.name} - no due date"
-	overdue = " (OVERDUE)" if card.due < now else ""
-	return f"- {card.name} - due {card.due:%d %b}{overdue}"
+		line = f"- {card.name} - no due date"
+	else:
+		overdue = " (OVERDUE)" if card.due < now else ""
+		line = f"- {card.name} - due {card.due:%d %b}{overdue}"
+	item = _next_item(checklists)
+	return f"{line}, next: {item}" if item else line
+
+
+def _next_item(checklists: list[dict]) -> str:
+	"""The first unticked checklist item, in the order the card shows them."""
+	for checklist in sorted(checklists, key=lambda c: c["pos"]):
+		for item in sorted(checklist["checkItems"], key=lambda i: i["pos"]):
+			if item["state"] != "complete":
+				return " ".join(item["name"].split())[:MAX_ITEM]
+	return ""
 
 
 def _tell_owner(key: str, cards: list, members: dict, failed: list[str], now: datetime) -> None:
