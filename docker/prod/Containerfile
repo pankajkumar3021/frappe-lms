@@ -73,7 +73,8 @@ RUN --mount=type=cache,target=/home/frappe/.cache/yarn,uid=1000,gid=1000 \
  && echo "${LMS_VERSION}" > /home/frappe/frappe-bench/.lms-version \
  && cp sites/apps.txt apps.txt.image
 
-# Disha, the Gradex assistant (gradex_agent). Its source is a copy kept in this repository under docker/prod/apps.
+# Disha, the Gradex assistant (gradex_agent). Its source is the main branch of the gradex-disha
+# repository; scripts/deploy/deploy.sh puts it under docker/prod/apps in the build context.
 # It comes after the other apps so that adding it does not disturb their cached layers. A site that has the app
 # installed needs it in every later image: without it the site answers with error 500.
 COPY --chown=frappe:frappe lms-src/docker/prod/apps/gradex_agent /home/frappe/frappe-bench/apps/gradex_agent
