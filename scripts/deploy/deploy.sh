@@ -9,8 +9,12 @@
 #   scripts/deploy/deploy.sh status             show running containers and image tags
 #   scripts/deploy/deploy.sh mcp                set up the MCP agents for Claude Code on the server
 #
+# The image is always built from the main branch of two GitHub repositories: this
+# fork of Frappe LMS (the origin remote) and gradex-disha, which holds Disha's app.
+# Work that is not merged into main is not deployed; there is no option to build
+# anything else.
+#
 # Options for deploy:
-#   --ref <git-ref>   git ref to build (default: value in deploy.env, else main)
 #   --migrate         run bench migrate after the backup (schema changes)
 #   --dry-run         print every step without changing anything
 #
@@ -21,19 +25,25 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 CONFIG="$SCRIPT_DIR/deploy.env"
-COMPOSE_FILE="$REPO_DIR/docker/prod/compose.yml"
+COMPOSE_FILE="" # set by resolve_build: the compose file of the commit being built
 # The image's build files, as repo paths; their content at the built commit is
 # part of the image tag.
 IMAGE_FILES=(docker/prod/Containerfile docker/prod/nginx.conf docker/prod/entrypoint.sh)
 BUILD_SHA=""
+DISHA_SHA=""
+readonly BRANCH=main
+DISHA_GIT="${XDG_CACHE_HOME:-$HOME/.cache}/lms-deploy/gradex-disha.git"
 PLATFORM_DEFAULT="linux/amd64"
 
 DRY_RUN=0
 MIGRATE=0
-REF_OVERRIDE=""
 BUILD_CTX=""
 
-cleanup() { [[ -n "$BUILD_CTX" ]] && rm -rf "$BUILD_CTX"; return 0; }
+cleanup() {
+	[[ -n "$BUILD_CTX" ]] && rm -rf "$BUILD_CTX"
+	[[ -n "$COMPOSE_FILE" ]] && rm -f "$COMPOSE_FILE"
+	return 0
+}
 trap cleanup EXIT
 
 log()  { printf '\n==> %s\n' "$*"; }
@@ -59,7 +69,7 @@ load_config() {
 	: "${DEPLOY_HOST:?set DEPLOY_HOST in deploy.env}"
 	: "${DEPLOY_DIR:=/opt/lms}"
 	: "${SITE_NAME:?set SITE_NAME in deploy.env}"
-	: "${REF:=main}"
+	: "${DISHA_REPO_URL:=git@github.com:pankajkumar3021/gradex-disha.git}"
 	: "${IMAGE_REPO:=lms-prod}"
 	: "${PLATFORM:=$PLATFORM_DEFAULT}"
 	# server: the server fetches the commit from GitHub and builds it (no image
@@ -135,34 +145,37 @@ check_server() {
 
 # ---------------------------------------------------------------- build
 
-# Work out which commit to build and its image tag. The tag is the commit plus a
-# hash of the image files (Containerfile, nginx.conf, entrypoint.sh) at that
-# commit, so a change to either gives a new tag.
+# Work out which commits to build and the image tag. Both are the tip of main on
+# GitHub, whatever is checked out here. The tag is the two commits plus a hash of
+# the image files (Containerfile, nginx.conf, entrypoint.sh).
 resolve_build() {
-	local ref="$1" upstream f
-	git -C "$REPO_DIR" fetch -q origin || die "could not fetch from origin"
-	# Refuse to build a local branch that differs from GitHub, so a stale branch
-	# is never deployed by accident.
-	if upstream="$(git -C "$REPO_DIR" rev-parse -q --verify "origin/$ref^{commit}")"; then
-		[[ "$(git -C "$REPO_DIR" rev-parse "$ref^{commit}")" == "$upstream" ]] ||
-			die "local '$ref' differs from origin/$ref. Update it first: git fetch origin && git branch -f $ref origin/$ref"
-	fi
-	BUILD_SHA="$(git -C "$REPO_DIR" rev-parse "$ref^{commit}")" || die "git ref '$ref' does not exist"
-	git -C "$REPO_DIR" merge-base --is-ancestor "$BUILD_SHA" "origin/$ref" 2>/dev/null ||
-		git -C "$REPO_DIR" branch -r --contains "$BUILD_SHA" | grep -q . ||
-		die "$ref ($BUILD_SHA) is not on GitHub; push it first"
-	# The image is built from the commit, never the working tree.
-	if [[ -n "$(git -C "$REPO_DIR" status --porcelain -- lms frontend docker 2>/dev/null)" ]]; then
-		printf 'warning: uncommitted changes under lms/, frontend/ or docker/ are NOT in the image; only %s is built\n' "$ref" >&2
-	fi
-	BUILT_TAG="$IMAGE_REPO:${BUILD_SHA:0:12}-$(
+	local f
+	git -C "$REPO_DIR" fetch -q origin "$BRANCH" || die "could not fetch $BRANCH from origin"
+	BUILD_SHA="$(git -C "$REPO_DIR" rev-parse "FETCH_HEAD^{commit}")" || die "origin has no $BRANCH branch"
+
+	# Disha's repository is private, so it is fetched here, with this laptop's key,
+	# and its app is sent to wherever the image is built.
+	[[ -d "$DISHA_GIT" ]] || git init -q --bare "$DISHA_GIT" || die "could not create $DISHA_GIT"
+	git -C "$DISHA_GIT" fetch -q "$DISHA_REPO_URL" "$BRANCH" || die "could not fetch $BRANCH from $DISHA_REPO_URL"
+	DISHA_SHA="$(git -C "$DISHA_GIT" rev-parse "FETCH_HEAD^{commit}")"
+	git -C "$DISHA_GIT" cat-file -e "$DISHA_SHA:apps/gradex_agent/pyproject.toml" 2>/dev/null ||
+		die "gradex-disha $BRANCH (${DISHA_SHA:0:12}) has no apps/gradex_agent. Merge it into $BRANCH first."
+
+	BUILT_TAG="$IMAGE_REPO:${BUILD_SHA:0:12}-${DISHA_SHA:0:12}-$(
 		for f in "${IMAGE_FILES[@]}"; do git -C "$REPO_DIR" show "$BUILD_SHA:$f" 2>/dev/null; done |
 			sha256sum | cut -c1-8
 	)"
+
+	COMPOSE_FILE="$(mktemp)"
+	git -C "$REPO_DIR" show "$BUILD_SHA:docker/prod/compose.yml" >"$COMPOSE_FILE"
+	chmod 644 "$COMPOSE_FILE"
 }
 
+# Disha's app as a tar stream, paths starting at apps/gradex_agent.
+disha_archive() { git -C "$DISHA_GIT" archive --format=tar "$DISHA_SHA" apps/gradex_agent; }
+
 build_image() {
-	resolve_build "$1"
+	resolve_build
 	if [[ $BUILD_ON == server ]]; then
 		build_on_server
 	else
@@ -174,13 +187,18 @@ build_image() {
 # crosses the network. Its build cache makes a code-only change quick.
 build_on_server() {
 	if [[ $DRY_RUN -eq 1 ]]; then
-		printf '    [dry-run] on %s: fetch %s from %s and build %s\n' "$DEPLOY_HOST" "${BUILD_SHA:0:12}" "$REPO_URL" "$BUILT_TAG"
+		printf '    [dry-run] on %s: fetch %s from %s, add gradex-disha %s and build %s\n' \
+			"$DEPLOY_HOST" "${BUILD_SHA:0:12}" "$REPO_URL" "${DISHA_SHA:0:12}" "$BUILT_TAG"
 		return 0
 	fi
-	info "Build $BUILT_TAG on $DEPLOY_HOST from $REPO_URL at ${BUILD_SHA:0:12}"
-	remote_stdin "bash -s -- $(printf '%q ' "$REPO_URL" "$BUILD_SHA" "$BUILT_TAG" "$DEPLOY_DIR" "$PLATFORM")" <<'REMOTE'
+	info "Build $BUILT_TAG on $DEPLOY_HOST: LMS ${BUILD_SHA:0:12}, gradex-disha ${DISHA_SHA:0:12}"
+	disha_archive | remote_stdin "mkdir -p $(printf '%q' "$DEPLOY_DIR/src") && cat > $(printf '%q' "$DEPLOY_DIR/src/disha-$DISHA_SHA.tar")" ||
+		die "could not send Disha's app to $DEPLOY_HOST"
+	remote_stdin "bash -s -- $(printf '%q ' "$REPO_URL" "$BUILD_SHA" "$BUILT_TAG" "$DEPLOY_DIR" "$PLATFORM" "$DISHA_SHA")" <<'REMOTE'
 set -Eeuo pipefail
 repo_url="$1" sha="$2" tag="$3" dir="$4" platform="$5"
+disha_tar="$dir/src/disha-$6.tar"
+trap 'rm -f "$disha_tar"' EXIT
 if docker image inspect "$tag" >/dev/null 2>&1; then
 	echo "    the server already has $tag; not building it again"
 	exit 0
@@ -193,9 +211,11 @@ fi
 git -C "$src" remote set-url origin "$repo_url"
 git -C "$src" fetch -q origin "$sha"
 ctx="$(mktemp -d)"
-trap 'rm -rf "$ctx"' EXIT
+trap 'rm -rf "$ctx" "$disha_tar"' EXIT
 mkdir "$ctx/lms-src"
 git -C "$src" archive "$sha" | tar -x -C "$ctx/lms-src"
+rm -rf "$ctx/lms-src/docker/prod/apps/gradex_agent"
+tar -x -f "$disha_tar" -C "$ctx/lms-src/docker/prod"
 cp "$ctx/lms-src/docker/prod/Containerfile" "$ctx/lms-src/docker/prod/nginx.conf" \
 	"$ctx/lms-src/docker/prod/entrypoint.sh" "$ctx/"
 docker build --network host --platform "$platform" --build-arg "LMS_VERSION=${sha:0:12}" \
@@ -210,6 +230,8 @@ build_on_laptop() {
 	BUILD_CTX="$ctx"
 	mkdir -p "$ctx/lms-src"
 	git -C "$REPO_DIR" archive --format=tar "$BUILD_SHA" | tar -x -C "$ctx/lms-src"
+	rm -rf "$ctx/lms-src/docker/prod/apps/gradex_agent"
+	disha_archive | tar -x -C "$ctx/lms-src/docker/prod"
 	cp "$ctx/lms-src/docker/prod/Containerfile" "$ctx/lms-src/docker/prod/nginx.conf" \
 		"$ctx/lms-src/docker/prod/entrypoint.sh" "$ctx/"
 	# Host networking avoids the flaky DNS of Docker's build network on some laptops.
@@ -288,10 +310,8 @@ cmd_deploy() {
 	load_config
 	check_local_tools
 	check_server
-	local ref="${REF_OVERRIDE:-$REF}"
-
-	log "Building $IMAGE_REPO from $ref (on the $BUILD_ON)"
-	build_image "$ref"
+	log "Building $IMAGE_REPO from $BRANCH (on the $BUILD_ON)"
+	build_image
 
 	log "Backing up before the change"
 	backup
@@ -447,7 +467,7 @@ cmd_setup() {
 	run "Copy the production compose file to the server" \
 		scp -q "${SSH_OPTS[@]}" "$COMPOSE_FILE" "$DEPLOY_HOST:$DEPLOY_DIR/compose.yml"
 
-	build_image "$REF"
+	build_image
 	ship_image "$BUILT_TAG"
 	set_remote_image "$BUILT_TAG"
 
@@ -588,10 +608,9 @@ COMMAND="${1:-}"
 shift || true
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-		--ref) REF_OVERRIDE="${2:?--ref needs a value}"; shift ;;
 		--migrate) MIGRATE=1 ;;
 		--dry-run) DRY_RUN=1 ;;
-		-h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,23p' "$0"; exit 0 ;;
 		*) die "unknown option: $1" ;;
 	esac
 	shift
@@ -605,5 +624,5 @@ case "$COMMAND" in
 	backup) cmd_backup ;;
 	status) cmd_status ;;
 	mcp) cmd_mcp ;;
-	*) sed -n '2,18p' "$0"; exit 2 ;;
+	*) sed -n '2,23p' "$0"; exit 2 ;;
 esac
