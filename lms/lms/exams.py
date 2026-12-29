@@ -51,22 +51,39 @@ def create_exam(
 	return exam.name
 
 
+def _taught_batches() -> list[str] | None:
+	"""The batches the caller works on, None meaning all. Anyone who works on none is refused."""
+	if can_approve_exam():
+		return None
+	taught = frappe.get_all(
+		"Course Instructor",
+		{"parenttype": "LMS Batch", "instructor": frappe.session.user},
+		pluck="parent",
+	)
+	if not taught:
+		frappe.throw(_("You do not work on any tests."), frappe.PermissionError)
+	return taught
+
+
+@frappe.whitelist()
+def exam_batches() -> list[dict]:
+	"""The batches the caller may create a test for."""
+	taught = _taught_batches()
+	filters = {} if taught is None else {"name": ("in", taught)}
+	return frappe.get_all("LMS Batch", filters, ["name", "title"], order_by="title asc")
+
+
 @frappe.whitelist()
 def list_exams(batch: str | None = None) -> list[dict]:
-	"""The tests the caller works on. Anyone who works on none is refused."""
+	"""The tests the caller works on."""
 	filters = {}
 	if batch:
 		_require_work(batch)
 		filters["batch"] = batch
-	elif not can_approve_exam():
-		taught = frappe.get_all(
-			"Course Instructor",
-			{"parenttype": "LMS Batch", "instructor": frappe.session.user},
-			pluck="parent",
-		)
-		if not taught:
-			frappe.throw(_("You do not work on any tests."), frappe.PermissionError)
-		filters["batch"] = ("in", taught)
+	else:
+		taught = _taught_batches()
+		if taught is not None:
+			filters["batch"] = ("in", taught)
 	exams = frappe.get_all("LMS Exam", filters, LIST_FIELDS, order_by="exam_date desc, creation desc")
 	titles = dict(
 		frappe.get_all(

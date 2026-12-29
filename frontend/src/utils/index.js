@@ -576,6 +576,15 @@ const getSidebarItems = (forMobile = false) => {
 					activeFor: ['Batches', 'BatchDetail', 'Batch', 'BatchForm'],
 				},
 				{
+					label: 'Tests',
+					icon: 'ClipboardCheck',
+					to: 'Exams',
+					activeFor: ['Exams', 'NewExam'],
+					condition: () => {
+						return userResource?.data
+					},
+				},
+				{
 					label: 'Certifications',
 					icon: 'GraduationCap',
 					to: 'CertifiedParticipants',

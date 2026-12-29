@@ -5,6 +5,7 @@ from lms.lms.exam_split import seed_exam_split
 from lms.lms.exams import (
 	approve_exam,
 	create_exam,
+	exam_batches,
 	get_marks_sheet,
 	list_exams,
 	mark_list,
@@ -81,6 +82,12 @@ class TestExam(ExamTestCase):
 		for user in (self.instructor, self.admin, self.moderator):
 			self.assertIn(name, [e["name"] for e in as_user(user, list_exams, self.batch)])
 			self.assertIn(name, [e["name"] for e in as_user(user, list_exams)])
+
+	def test_exam_batches_are_the_ones_the_caller_works_on(self):
+		self.assertIn(self.batch, [b["name"] for b in as_user(self.instructor, exam_batches)])
+		self.assertIn(self.batch, [b["name"] for b in as_user(self.admin, exam_batches)])
+		with self.assertRaises(frappe.PermissionError):
+			as_user(self.s1, exam_batches)
 
 	def test_no_sections_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):

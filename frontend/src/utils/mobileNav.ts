@@ -73,6 +73,7 @@ const SECTION_MAP: Record<string, readonly string[]> = {
 	LEARN: [
 		'Programs',
 		'Batches',
+		'Tests',
 		'Quizzes',
 		'Assignments',
 		'Programming Exercises',

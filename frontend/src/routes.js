@@ -85,6 +85,18 @@ export const routes = [
 		],
 	},
 	{
+		path: '/tests',
+		name: 'Exams',
+		component: () => import('@/pages/Exams/Exams.vue'),
+		children: [
+			{
+				path: 'new',
+				name: 'NewExam',
+				component: () => import('@/pages/Exams/NewExamForm.vue'),
+			},
+		],
+	},
+	{
 		path: '/batches/details/:batchName',
 		redirect: (to) => `/batches/${to.params.batchName}`,
 	},
@@ -434,7 +446,9 @@ export const routes = [
 		path: '/programming-exercises/submissions',
 		name: 'ProgrammingExerciseSubmissions',
 		component: () =>
-			import('@/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue'),
+			import(
+				'@/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue'
+			),
 		props: true,
 	},
 	{
@@ -443,7 +457,9 @@ export const routes = [
 		path: '/programming-exercise-submission/:exerciseID/:submissionID',
 		name: 'ProgrammingExerciseSubmission',
 		component: () =>
-			import('@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'),
+			import(
+				'@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'
+			),
 		props: true,
 	},
 	{

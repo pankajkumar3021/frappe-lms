@@ -89,6 +89,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_quiz.lms_quiz.is_open_ended_submission",
 	"lms.lms.email_account.get_email_account",
 	"lms.lms.email_account.get_email_accounts",
+	"lms.lms.exams.exam_batches",
 	"lms.lms.exams.get_marks_sheet",
 	"lms.lms.exams.list_exams",
 	"lms.lms.exams.mark_list",
