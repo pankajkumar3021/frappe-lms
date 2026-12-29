@@ -312,3 +312,112 @@ def approve_exam(exam: str) -> None:
 	doc.approved_on = now
 	doc.flags.approving = True
 	doc.save(ignore_permissions=True)
+
+
+def _without_rank(summary: dict) -> dict:
+	return {key: value for key, value in summary.items() if key != "rank"}
+
+
+def _published(filters: dict) -> list[dict]:
+	"""Approved results with their test, oldest test first. Only the approved copy is read."""
+	rows = frappe.get_all(
+		"LMS Exam Result",
+		{**filters, "published_on": ("is", "set")},
+		["exam", "member", "member_name", "published_snapshot"],
+	)
+	exams = {
+		exam.name: exam
+		for exam in frappe.get_all(
+			"LMS Exam", {"name": ("in", [r.exam for r in rows])}, [*LIST_FIELDS, "creation"]
+		)
+	}
+	rows.sort(key=lambda r: (exams[r.exam].exam_date, exams[r.exam].creation))
+	return [
+		{
+			"exam": r.exam,
+			"title": exams[r.exam].title,
+			"kind": exams[r.exam].kind,
+			"exam_date": exams[r.exam].exam_date,
+			"batch": exams[r.exam].batch,
+			"member": r.member,
+			"member_name": r.member_name,
+			**frappe.parse_json(r.published_snapshot),
+		}
+		for r in rows
+	]
+
+
+@frappe.whitelist()
+def my_results() -> list[dict]:
+	"""The caller's own approved results, newest first."""
+	return [_without_rank(r) for r in reversed(_published({"member": frappe.session.user}))]
+
+
+@frappe.whitelist()
+def mark_list(exam: str) -> dict:
+	doc = frappe.get_doc("LMS Exam", exam)
+	_require_work(doc.batch)
+	rows = _published({"exam": exam})
+	rows.sort(key=lambda r: (r["rank"] is None, r["rank"] or 0, r["member_name"]))
+	return {
+		"title": doc.title,
+		"batch_title": frappe.db.get_value("LMS Batch", doc.batch, "title"),
+		"exam_date": doc.exam_date,
+		"sections": [{"subject": s.subject, "max_marks": s.max_marks} for s in doc.sections],
+		"rows": rows,
+	}
+
+
+@frappe.whitelist()
+def progress_report(member: str, batch: str) -> dict:
+	"""One student's approved results in a batch: for its staff, or for the student."""
+	staff = can_work_exam(batch)
+	if not staff and member != frappe.session.user:
+		frappe.throw(_("You can only see your own results."), frappe.PermissionError)
+	names = frappe.get_all("LMS Exam", {"batch": batch}, pluck="name")
+	results = _published({"member": member, "exam": ("in", names)})
+	return {
+		"member_name": frappe.db.get_value("User", member, "full_name"),
+		"batch_title": frappe.db.get_value("LMS Batch", batch, "title"),
+		"results": results if staff else [_without_rank(r) for r in results],
+	}
+
+
+def report_card_data(exam: str, member: str) -> dict:
+	"""Everything one student's report card shows. Holds nothing about anyone else.
+
+	Not whitelisted: it reads marks before approval, so the caller checks who is asking."""
+	doc = frappe.get_doc("LMS Exam", exam)
+	name = result_name(exam, member)
+	if not frappe.db.exists("LMS Exam Result", name):
+		frappe.throw(_("No marks have been entered for this student."))
+	summary = _summary(doc, frappe.get_doc("LMS Exam Result", name))
+
+	earlier = frappe.get_all(
+		"LMS Exam",
+		{"batch": doc.batch, "kind": "Monthly", "exam_date": ("<", doc.exam_date)},
+		pluck="name",
+	)
+	history = [
+		{"title": r["title"], "exam_date": r["exam_date"], "percentage": r["percentage"]}
+		for r in _published({"member": member, "exam": ("in", earlier)})
+		if r["percentage"] is not None
+	][-6:]
+	change = None
+	if doc.kind == "Monthly" and history and summary["percentage"] is not None:
+		change = round(summary["percentage"] - history[-1]["percentage"], 2)
+	scored = [] if summary["absent"] else [s for s in summary["sections"] if s["state"] == "Scored"]
+	weakest = min(scored, key=lambda s: s["score"] / s["max_marks"], default=None)
+	return {
+		"student_name": frappe.db.get_value("User", member, "full_name"),
+		"batch_title": frappe.db.get_value("LMS Batch", doc.batch, "title"),
+		"exam_title": doc.title,
+		"exam_date": doc.exam_date,
+		"sections": summary["sections"],
+		"total": summary["total"],
+		"out_of": summary["out_of"],
+		"percentage": summary["percentage"],
+		"change": change,
+		"weakest_subject": weakest and weakest["subject"],
+		"history": history,
+	}

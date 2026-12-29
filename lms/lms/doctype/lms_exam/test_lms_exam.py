@@ -7,6 +7,10 @@ from lms.lms.exams import (
 	create_exam,
 	get_marks_sheet,
 	list_exams,
+	mark_list,
+	my_results,
+	progress_report,
+	report_card_data,
 	return_exam,
 	save_marks,
 	submit_exam,
@@ -252,3 +256,46 @@ class TestApproval(PublishingTestCase):
 		as_user(self.admin, approve_exam, self.exam)
 		self.assertIsNotNone(self.snap(self.s1))
 		self.assertIsNone(self.snap(self.s2))
+
+
+class TestResults(PublishingTestCase):
+	def mine(self):
+		"""The student's results for this test's batch; other tests of this class leave theirs."""
+		return [r for r in as_user(self.s1, my_results) if r["exam"] == self.exam]
+
+	def test_student_sees_only_own_approved_results_without_rank(self):
+		self.fill()
+		self.assertEqual(self.mine(), [])
+		as_user(self.instructor, submit_exam, self.exam)
+		self.assertEqual(self.mine(), [])
+		as_user(self.admin, approve_exam, self.exam)
+		[result] = self.mine()
+		self.assertEqual(result["total"], 80)
+		self.assertNotIn("rank", result)
+		own = as_user(self.s1, progress_report, self.s1, self.batch)
+		self.assertNotIn("rank", own["results"][0])
+		with self.assertRaises(frappe.PermissionError):
+			as_user(self.s1, progress_report, self.s2, self.batch)
+		with self.assertRaises(frappe.PermissionError):
+			as_user(self.s1, mark_list, self.exam)
+
+	def test_staff_mark_list_and_report_have_rank(self):
+		self.publish()
+		listed = as_user(self.instructor, mark_list, self.exam)
+		self.assertEqual([r["member"] for r in listed["rows"]], [self.s1, self.s2])
+		self.assertEqual(listed["rows"][0]["rank"], 1)
+		report = as_user(self.admin, progress_report, self.s2, self.batch)
+		self.assertEqual(report["results"][0]["rank"], 2)
+
+	def test_report_card_data_holds_one_student(self):
+		self.publish()
+		second = self.new_exam(date="2027-02-10")
+		self.fill(exam=second)
+		self.save(self.instructor, [cell(self.s1, "Science", "5")], second)
+		data = report_card_data(second, self.s1)
+		self.assertEqual(data["weakest_subject"], "Science")
+		self.assertEqual((data["total"], data["out_of"], data["percentage"]), (65, 100, 65.0))
+		self.assertEqual(data["change"], -15.0)
+		self.assertEqual([h["percentage"] for h in data["history"]], [80.0])
+		self.assertNotIn("rank", data)
+		self.assertNotIn(self.s2, frappe.as_json(data))
