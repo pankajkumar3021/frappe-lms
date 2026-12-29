@@ -27,7 +27,7 @@
 							v-model="batchDetail.doc.class_level"
 							:label="__('Class')"
 							type="select"
-							:options="classOptions"
+							:options="CLASS_OPTIONS"
 							variant="outline"
 						/>
 						<FormControl
@@ -350,6 +350,7 @@ import {
 	updateMetaInfo,
 } from '@/utils'
 import { validateBatch } from '@/utils/batchForm'
+import { CLASS_OPTIONS } from '@/utils/exams'
 import { getDateFormat } from '@/utils/format'
 import {
 	useKeyboardShortcuts,
@@ -377,12 +378,6 @@ interface DialogAction {
 	variant?: string
 	onClick: (ctx: { close: () => void }) => void
 }
-const classOptions = [
-	'',
-	'Under Class 5',
-	...Array.from({ length: 8 }, (_, index) => `Class ${index + 5}`),
-]
-
 type DialogFn = (opts: {
 	title: string
 	message: string

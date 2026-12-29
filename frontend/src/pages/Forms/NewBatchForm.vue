@@ -73,6 +73,20 @@
 						variant="outline"
 						class="w-full"
 					/>
+					<Select
+						v-model="batch.class_level"
+						:label="__('Class')"
+						:options="CLASS_OPTIONS"
+						variant="outline"
+						class="w-full"
+					/>
+					<Select
+						v-model="batch.stream"
+						:label="__('Stream')"
+						:options="['', 'PCM', 'PCB']"
+						variant="outline"
+						class="w-full"
+					/>
 				</div>
 
 				<div class="space-y-5 border-t mt-5 pt-5">
@@ -177,6 +191,7 @@ import RichTextEditor from '@/components/RichTextEditor.vue'
 import { InputLabel, useInputLabeling } from 'frappe-ui/experimental'
 import { submitResource } from '@/utils/resource'
 import { validateBatch } from '@/utils/batchForm'
+import { CLASS_OPTIONS } from '@/utils/exams'
 import { filledFields, takeFormSource } from '@/composables/formTracking'
 
 const { capture } = useTelemetry()
@@ -229,6 +244,8 @@ type Batch = {
 	category: string | null
 	seat_count: number
 	medium: string | null
+	class_level: string | null
+	stream: string | null
 }
 
 const batch = ref<Batch>({
@@ -244,6 +261,8 @@ const batch = ref<Batch>({
 	category: null,
 	seat_count: 0,
 	medium: null,
+	class_level: null,
+	stream: null,
 })
 
 const createCategory = (name: string, done: () => void) => {

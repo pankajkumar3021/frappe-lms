@@ -79,6 +79,7 @@ class LMSBatch(Document):
 	def on_trash(self):
 		"""Child tables (instructors, courses, timetable, legends) go with the batch itself."""
 		self.validate_no_payments()
+		self.validate_no_exams()
 		frappe.db.delete("LMS Batch Enrollment", {"batch": self.name})
 		frappe.db.delete("LMS Batch Feedback", {"batch": self.name})
 		delete_discussions("LMS Batch", self.name)
@@ -103,6 +104,11 @@ class LMSBatch(Document):
 				_("This batch has {0} payments, so it can't be deleted.").format(payments),
 				frappe.LinkExistsError,
 			)
+
+	def validate_no_exams(self):
+		"""Tests hold students' marks, so a batch that has them is kept."""
+		if frappe.db.exists("LMS Exam", {"batch": self.name}):
+			frappe.throw(_("This batch has tests, so it can't be deleted."), frappe.LinkExistsError)
 
 	def _unlink_learner_records(self):
 		"""Certificates and course enrollments outlive the batch that produced them."""

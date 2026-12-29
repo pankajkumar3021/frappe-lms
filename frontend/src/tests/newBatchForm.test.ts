@@ -203,6 +203,8 @@ const FIELD_LABELS = [
 	'Category',
 	'Seat Count',
 	'Medium',
+	'Class',
+	'Stream',
 	'Description',
 	'Instructors',
 	'Batch Details',

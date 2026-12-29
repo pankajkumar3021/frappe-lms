@@ -62,3 +62,9 @@ export function shortMark(mark: SectionMark, absent: boolean): string {
 export const handled = (request: unknown) => {
 	Promise.resolve(request).catch(() => {})
 }
+
+export const CLASS_OPTIONS = [
+	'',
+	'Under Class 5',
+	...Array.from({ length: 8 }, (_, index) => `Class ${index + 5}`),
+]

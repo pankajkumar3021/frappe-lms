@@ -9,7 +9,6 @@ import math
 import frappe
 from frappe import _
 
-from lms.lms.doctype.lms_exam_result.lms_exam_result import result_name
 from lms.lms.exam_split import default_sections
 from lms.lms.permissions import can_approve_exam, can_work_exam
 
@@ -34,6 +33,8 @@ def create_exam(
 	sections = frappe.parse_json(sections) if isinstance(sections, str) else sections
 	if not sections and kind == "Monthly":
 		sections = default_sections(batch)
+		if not sections:
+			frappe.throw(_("Set the class (and stream) on this batch first, to get its subject sections."))
 	exam = frappe.get_doc(
 		{
 			"doctype": "LMS Exam",
@@ -107,6 +108,10 @@ def _results(exam: str) -> dict:
 	names = frappe.get_all("LMS Exam Result", {"exam": exam}, pluck="name")
 	docs = [frappe.get_doc("LMS Exam Result", name) for name in names]
 	return {doc.member: doc for doc in docs}
+
+
+def _result_of(exam: str, member: str) -> str | None:
+	return frappe.db.get_value("LMS Exam Result", {"exam": exam, "member": member}, "name")
 
 
 def _cells(exam, result) -> dict:
@@ -192,8 +197,8 @@ def save_marks(exam: str, cells: list | str) -> dict:
 		changes.setdefault(cell["member"], []).append(cell)
 
 	for member, sent in changes.items():
-		name = result_name(exam, member)
-		if frappe.db.exists("LMS Exam Result", name):
+		name = _result_of(exam, member)
+		if name:
 			result = frappe.get_doc("LMS Exam Result", name, for_update=True)
 		else:
 			result = frappe.get_doc({"doctype": "LMS Exam Result", "exam": exam, "member": member})
@@ -265,13 +270,14 @@ def return_exam(exam: str, note: str) -> None:
 def _summary(exam, result) -> dict:
 	"""One student's marks and totals, as they would be published now."""
 	absent = bool(result.absent)
-	cells = _cells(exam, result)
+	# Marks typed before the student was ticked absent are not part of the result.
+	cells = _cells(exam, None if absent else result)
 	sections = [
 		{"subject": s.subject, "max_marks": s.max_marks, **cells[s.subject]} for s in exam.sections
 	]
 	scored = [] if absent else [s for s in sections if s["state"] == "Scored"]
 	out_of = sum(s["max_marks"] for s in scored)
-	total = sum(s["score"] for s in scored) if scored else None
+	total = round(sum(s["score"] for s in scored), 2) if scored else None
 	return {
 		"sections": sections,
 		"absent": absent,
@@ -279,7 +285,6 @@ def _summary(exam, result) -> dict:
 		"out_of": out_of,
 		"percentage": round(total * 100 / out_of, 2) if out_of else None,
 		"rank": None,
-		"change": None,
 	}
 
 
@@ -292,7 +297,9 @@ def _previous_percentage(exam, member: str) -> float | None:
 		order_by="exam_date desc, creation desc",
 	)
 	for name in earlier:
-		value = frappe.db.get_value("LMS Exam Result", result_name(name, member), "published_snapshot")
+		value = frappe.db.get_value(
+			"LMS Exam Result", {"exam": name, "member": member}, "published_snapshot"
+		)
 		percentage = frappe.parse_json(value).get("percentage") if value else None
 		if percentage is not None:
 			return percentage
@@ -316,9 +323,6 @@ def approve_exam(exam: str) -> None:
 	for member, summary in summaries.items():
 		if summary["percentage"] is not None:
 			summary["rank"] = 1 + sum(other > summary["percentage"] for other in ranked)
-			previous = _previous_percentage(doc, member) if doc.kind == "Monthly" else None
-			if previous is not None:
-				summary["change"] = round(summary["percentage"] - previous, 2)
 		result = results[member]
 		result.published_snapshot = frappe.as_json(summary)
 		result.published_on = now
@@ -340,7 +344,7 @@ def _published(filters: dict) -> list[dict]:
 	"""Approved results with their test, oldest test first. Only the approved copy is read."""
 	rows = frappe.get_all(
 		"LMS Exam Result",
-		{**filters, "published_on": ("is", "set")},
+		{"published_on": ("is", "set"), **filters},
 		["exam", "member", "member_name", "published_snapshot"],
 	)
 	exams = {
@@ -350,7 +354,7 @@ def _published(filters: dict) -> list[dict]:
 		)
 	}
 	rows.sort(key=lambda r: (exams[r.exam].exam_date, exams[r.exam].creation))
-	return [
+	published = [
 		{
 			"exam": r.exam,
 			"title": exams[r.exam].title,
@@ -363,6 +367,17 @@ def _published(filters: dict) -> list[dict]:
 		}
 		for r in rows
 	]
+	for row in published:
+		row["change"] = _change(exams[row["exam"]], row["member"], row["percentage"])
+	return published
+
+
+def _change(exam, member: str, percentage: float | None) -> float | None:
+	"""Against the last monthly test as it stands now, so a later correction shows."""
+	if exam.kind != "Monthly" or percentage is None:
+		return None
+	previous = _previous_percentage(exam, member)
+	return None if previous is None else round(percentage - previous, 2)
 
 
 @frappe.whitelist()
@@ -375,7 +390,8 @@ def my_results() -> list[dict]:
 def mark_list(exam: str) -> dict:
 	doc = frappe.get_doc("LMS Exam", exam)
 	_require_work(doc.batch)
-	rows = _published({"exam": exam})
+	# Only the latest approval: a student who has since left keeps an older copy.
+	rows = _published({"exam": exam, "published_on": doc.approved_on}) if doc.approved_on else []
 	rows.sort(key=lambda r: (r["rank"] is None, r["rank"] or 0, r["member_name"]))
 	return {
 		"title": doc.title,
@@ -406,8 +422,8 @@ def report_card_data(exam: str, member: str) -> dict:
 
 	Not whitelisted: it reads marks before approval, so the caller checks who is asking."""
 	doc = frappe.get_doc("LMS Exam", exam)
-	name = result_name(exam, member)
-	if not frappe.db.exists("LMS Exam Result", name):
+	name = _result_of(exam, member)
+	if not name:
 		frappe.throw(_("No marks have been entered for this student."))
 	summary = _summary(doc, frappe.get_doc("LMS Exam Result", name))
 

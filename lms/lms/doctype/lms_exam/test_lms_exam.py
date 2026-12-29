@@ -1,6 +1,5 @@
 import frappe
 
-from lms.lms.doctype.lms_exam_result.lms_exam_result import result_name
 from lms.lms.exam_split import seed_exam_split
 from lms.lms.exams import (
 	approve_exam,
@@ -181,12 +180,17 @@ class PublishingTestCase(MarksTestCase):
 		as_user(self.admin, approve_exam, exam or self.exam)
 
 	def snap(self, member, exam=None):
-		name = result_name(exam or self.exam, member)
-		value = frappe.db.get_value("LMS Exam Result", name, "published_snapshot")
+		value = frappe.db.get_value(
+			"LMS Exam Result", {"exam": exam or self.exam, "member": member}, "published_snapshot"
+		)
 		return frappe.parse_json(value) if value else None
 
 	def score(self, member, subject):
 		return next(s["score"] for s in self.snap(member)["sections"] if s["subject"] == subject)
+
+	def change(self, member, exam=None):
+		rows = as_user(self.instructor, progress_report, member, self.batch)["results"]
+		return next(r["change"] for r in rows if r["exam"] == (exam or self.exam))
 
 	def status(self):
 		return frappe.db.get_value("LMS Exam", self.exam, "status")
@@ -218,10 +222,10 @@ class TestApproval(PublishingTestCase):
 		first = self.snap(self.s1)
 		self.assertEqual((first["total"], first["out_of"], first["percentage"]), (80, 100, 80.0))
 		self.assertEqual((first["rank"], self.snap(self.s2)["rank"]), (1, 2))
-		self.assertIsNone(first["change"])
+		self.assertIsNone(self.change(self.s1))
 		second = self.new_exam(date="2027-02-10")
 		self.publish({self.s1: 22.5, self.s2: 22.5}, second)
-		self.assertEqual(self.snap(self.s1, second)["change"], 10.0)
+		self.assertEqual(self.change(self.s1, second), 10.0)
 		self.assertEqual((self.snap(self.s1, second)["rank"], self.snap(self.s2, second)["rank"]), (1, 1))
 
 	def test_not_taken_and_absent(self):
@@ -307,3 +311,59 @@ class TestResults(PublishingTestCase):
 		self.assertEqual([h["percentage"] for h in data["history"]], [80.0])
 		self.assertNotIn("rank", data)
 		self.assertNotIn(self.s2, frappe.as_json(data))
+
+
+class TestReviewFindings(PublishingTestCase):
+	def correct(self, cells):
+		self.save(self.instructor, cells)
+		as_user(self.instructor, submit_exam, self.exam)
+		as_user(self.admin, approve_exam, self.exam)
+
+	def test_departed_student_leaves_the_mark_list(self):
+		self.publish()
+		frappe.db.delete("LMS Batch Enrollment", {"batch": self.batch, "member": self.s1})
+		self.correct([cell(self.s2, "Maths", "11")])
+		rows = as_user(self.instructor, mark_list, self.exam)["rows"]
+		self.assertEqual([(r["member"], r["rank"]) for r in rows], [(self.s2, 1)])
+
+	def test_change_follows_a_later_correction_of_the_earlier_test(self):
+		self.publish({self.s1: 1, self.s2: 1})
+		second = self.new_exam(date="2027-02-10")
+		self.publish({self.s1: 20, self.s2: 20}, second)
+		self.correct([cell(self.s1, subject, "20") for subject in SUBJECTS])
+		self.assertEqual(self.change(self.s1, second), 0)
+
+	def test_correction_after_a_student_is_renamed(self):
+		old = self._create_user(f"exam-old-{frappe.generate_hash(length=6)}@example.com", "Old", "Exam", []).name
+		self._create_batch_enrollment(old, self.batch)
+		self.save(self.instructor, [cell(old, "Maths", "10")])
+		new = f"exam-new-{frappe.generate_hash(length=6)}@example.com"
+		frappe.rename_doc("User", old, new, force=True)
+		sheet = self.save(self.instructor, [cell(new, "Maths", "5")])
+		self.assertEqual(row_of(sheet, new)["marks"]["Maths"]["score"], 5)
+		self.assertEqual(frappe.db.count("LMS Exam Result", {"exam": self.exam, "member": new}), 1)
+
+	def test_totals_are_rounded(self):
+		self.fill()
+		scores = ("12.1", "10.2", "3.3", "4.7")
+		self.save(self.instructor, [cell(self.s1, s, v) for s, v in zip(SUBJECTS, scores, strict=True)])
+		as_user(self.instructor, submit_exam, self.exam)
+		as_user(self.admin, approve_exam, self.exam)
+		self.assertEqual(self.snap(self.s1)["total"], 30.3)
+
+	def test_absent_student_carries_no_scores(self):
+		self.fill()
+		self.save(self.instructor, [{"member": self.s1, "absent": True}])
+		as_user(self.instructor, submit_exam, self.exam)
+		as_user(self.admin, approve_exam, self.exam)
+		for data in (self.snap(self.s1), report_card_data(self.exam, self.s1)):
+			self.assertEqual([s["score"] for s in data["sections"]], [None] * 4)
+
+	def test_monthly_test_without_a_class_says_so(self):
+		frappe.db.set_value("LMS Batch", self.batch, "class_level", "")
+		with self.assertRaisesRegex(frappe.ValidationError, "class"):
+			self.new_exam()
+
+	def test_deleting_a_batch_with_tests_is_explained(self):
+		with self.assertRaisesRegex(frappe.LinkExistsError, "has tests"):
+			frappe.delete_doc("LMS Batch", self.batch)
