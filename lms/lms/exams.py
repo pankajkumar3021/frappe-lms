@@ -4,9 +4,12 @@ The LMS Exam doctypes grant nothing to LMS roles, so these methods are the only 
 and each one checks who is calling.
 """
 
+import math
+
 import frappe
 from frappe import _
 
+from lms.lms.doctype.lms_exam_result.lms_exam_result import result_name
 from lms.lms.exam_split import default_sections
 from lms.lms.permissions import can_approve_exam, can_work_exam
 
@@ -73,3 +76,125 @@ def list_exams(batch: str | None = None) -> list[dict]:
 	for exam in exams:
 		exam.batch_title = titles.get(exam.batch)
 	return exams
+
+
+def _enrolled(batch: str) -> list[dict]:
+	members = frappe.get_all("LMS Batch Enrollment", {"batch": batch}, pluck="member")
+	return frappe.get_all(
+		"User", {"name": ("in", members)}, ["name", "full_name"], order_by="full_name asc, name asc"
+	)
+
+
+def _results(exam: str) -> dict:
+	"""The saved result documents of an exam, by student."""
+	names = frappe.get_all("LMS Exam Result", {"exam": exam}, pluck="name")
+	docs = [frappe.get_doc("LMS Exam Result", name) for name in names]
+	return {doc.member: doc for doc in docs}
+
+
+def _cells(exam, result) -> dict:
+	"""Every section of the exam for one student, Pending where nothing was entered."""
+	saved = {mark.subject: mark for mark in result.marks} if result else {}
+	cells = {}
+	for section in exam.sections:
+		mark = saved.get(section.subject)
+		state = mark.state if mark else "Pending"
+		cells[section.subject] = {"state": state, "score": mark.score if state == "Scored" else None}
+	return cells
+
+
+def _sheet(exam) -> dict:
+	results = _results(exam.name)
+	rows, missing = [], 0
+	for user in _enrolled(exam.batch):
+		result = results.get(user.name)
+		absent = bool(result and result.absent)
+		cells = _cells(exam, result)
+		if not absent:
+			missing += sum(cell["state"] == "Pending" for cell in cells.values())
+		rows.append({"member": user.name, "member_name": user.full_name, "absent": absent, "marks": cells})
+	return {
+		"exam": exam.name,
+		"title": exam.title,
+		"status": exam.status,
+		"return_note": exam.return_note,
+		"can_edit": exam.status != "Awaiting Approval",
+		"can_approve": can_approve_exam(),
+		"sections": [{"subject": s.subject, "max_marks": s.max_marks} for s in exam.sections],
+		"rows": rows,
+		"missing": missing,
+	}
+
+
+@frappe.whitelist()
+def get_marks_sheet(exam: str) -> dict:
+	doc = frappe.get_doc("LMS Exam", exam)
+	_require_work(doc.batch)
+	return _sheet(doc)
+
+
+def _parse_score(value, maximum: int, member: str, subject: str) -> tuple[str, float]:
+	"""(state, score) for what was typed: blank, NT, or a number from 0 to the maximum."""
+	text = str("" if value is None else value).strip()
+	if not text:
+		return "Pending", 0
+	if text.upper() == "NT":
+		return "Not Taken", 0
+	try:
+		score = float(text)
+	except ValueError:
+		score = math.nan
+	if not (math.isfinite(score) and 0 <= score <= maximum):
+		frappe.throw(
+			_("{0}, {1}: enter a number from 0 to {2}, or NT.").format(member, subject, maximum)
+		)
+	return "Scored", score
+
+
+def _lock_exam(exam: str):
+	"""Changes to one exam and its marks happen one at a time."""
+	doc = frappe.get_doc("LMS Exam", exam, for_update=True)
+	_require_work(doc.batch)
+	return doc
+
+
+@frappe.whitelist(methods=["POST"])
+def save_marks(exam: str, cells: list | str) -> dict:
+	"""Write only the cells sent, so two people working on different columns both keep theirs."""
+	doc = _lock_exam(exam)
+	if doc.status == "Awaiting Approval":
+		frappe.throw(_("This test is awaiting approval. Ask an admin to return it first."))
+	names = {user.name: user.full_name for user in _enrolled(doc.batch)}
+	maximum = {section.subject: section.max_marks for section in doc.sections}
+
+	changes: dict[str, list] = {}
+	for cell in frappe.parse_json(cells) if isinstance(cells, str) else cells:
+		if cell.get("member") not in names:
+			frappe.throw(_("{0} is not a student of this batch.").format(cell.get("member")))
+		changes.setdefault(cell["member"], []).append(cell)
+
+	for member, sent in changes.items():
+		name = result_name(exam, member)
+		if frappe.db.exists("LMS Exam Result", name):
+			result = frappe.get_doc("LMS Exam Result", name, for_update=True)
+		else:
+			result = frappe.get_doc({"doctype": "LMS Exam Result", "exam": exam, "member": member})
+		rows = {mark.subject: mark for mark in result.marks}
+		for cell in sent:
+			if "absent" in cell:
+				result.absent = 1 if cell["absent"] else 0
+				continue
+			subject = cell.get("subject")
+			if subject not in maximum:
+				frappe.throw(_("{0} is not a section of this test.").format(subject))
+			state, score = _parse_score(cell.get("value"), maximum[subject], names[member], subject)
+			mark = rows.get(subject) or result.append("marks", {"subject": subject})
+			rows[subject] = mark
+			mark.state, mark.score = state, score
+		result.save(ignore_permissions=True)
+
+	if changes and doc.status == "Published":
+		# The students keep seeing the approved copy until this is approved again.
+		doc.status = "Draft"
+		doc.save(ignore_permissions=True)
+	return _sheet(doc)
