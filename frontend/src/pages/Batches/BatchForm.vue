@@ -24,6 +24,20 @@
 							:onCreate="createCategory"
 						/>
 						<FormControl
+							v-model="batchDetail.doc.class_level"
+							:label="__('Class')"
+							type="select"
+							:options="classOptions"
+							variant="outline"
+						/>
+						<FormControl
+							v-model="batchDetail.doc.stream"
+							:label="__('Stream')"
+							type="select"
+							:options="['', 'PCM', 'PCB']"
+							variant="outline"
+						/>
+						<FormControl
 							v-model="batchDetail.doc.start_date"
 							:label="__('Batch Start Date')"
 							type="date"
@@ -363,6 +377,12 @@ interface DialogAction {
 	variant?: string
 	onClick: (ctx: { close: () => void }) => void
 }
+const classOptions = [
+	'',
+	'Under Class 5',
+	...Array.from({ length: 8 }, (_, index) => `Class ${index + 5}`),
+]
+
 type DialogFn = (opts: {
 	title: string
 	message: string

@@ -5,6 +5,7 @@ from frappe.search.sqlite_search import build_index_in_background
 
 from lms.lms.api import give_discussions_permission
 from lms.lms.enrollment_constraints import ensure_enrollment_unique_constraints
+from lms.lms.exam_split import seed_exam_split
 from lms.lms.raven_chat import ensure_chat_admin_role
 from lms.lms.sidebar import seed_sidebar_items
 
@@ -21,6 +22,7 @@ def after_install():
 	ensure_batch_enrollment_index()
 	ensure_enrollment_unique_constraints()
 	ensure_course_progress_unique_constraint()
+	seed_exam_split()
 	build_search_index()
 
 

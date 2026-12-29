@@ -22,6 +22,8 @@
   "seat_count",
   "column_break_uamg",
   "category",
+  "class_level",
+  "stream",
   "section_break_cssv",
   "evaluation",
   "evaluation_end_date",
@@ -177,6 +179,18 @@
    "in_standard_filter": 1,
    "label": "Category",
    "options": "LMS Category"
+  },
+  {
+   "fieldname": "class_level",
+   "fieldtype": "Select",
+   "label": "Class",
+   "options": "\nUnder Class 5\nClass 5\nClass 6\nClass 7\nClass 8\nClass 9\nClass 10\nClass 11\nClass 12"
+  },
+  {
+   "fieldname": "stream",
+   "fieldtype": "Select",
+   "label": "Stream",
+   "options": "\nPCM\nPCB"
   },
   {
    "description": "These customisations will work on the main batch page.",
@@ -437,7 +451,7 @@
    "link_fieldname": "payment_for_document"
   }
  ],
- "modified": "2026-10-01 00:00:00.000000",
+ "modified": "2026-12-29 00:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Batch",

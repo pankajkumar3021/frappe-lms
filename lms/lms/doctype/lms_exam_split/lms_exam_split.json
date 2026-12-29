@@ -1,0 +1,53 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "class_level",
+  "subject",
+  "max_marks"
+ ],
+ "fields": [
+  {
+   "fieldname": "class_level",
+   "fieldtype": "Select",
+   "label": "Class",
+   "in_list_view": 1,
+   "options": "Under Class 5\nClass 5\nClass 6\nClass 7\nClass 8\nClass 9\nClass 10\nClass 11\nClass 12",
+   "reqd": 1
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "max_marks",
+   "fieldtype": "Int",
+   "label": "Maximum marks",
+   "in_list_view": 1,
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-29 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Exam Split",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": []
+}
