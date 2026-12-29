@@ -42,6 +42,19 @@
 		</template>
 
 		<template v-else-if="results">
+			<div v-if="results.length" class="mb-4 flex flex-wrap gap-4">
+				<router-link
+					v-for="report in myReports"
+					:key="report.batch"
+					class="text-base text-ink-blue-3 hover:underline"
+					:to="{
+						name: 'ProgressReport',
+						params: { batchName: report.batch, member: report.member },
+					}"
+				>
+					{{ __('Progress report') }}: {{ report.title }}
+				</router-link>
+			</div>
 			<div v-if="!results.length" class="text-base text-ink-gray-6">
 				{{ __('No results yet.') }}
 			</div>
@@ -124,6 +137,13 @@ const myResults = createResource({
 	onError: (error: unknown) =>
 		(errorMessage.value = resourceErrorMessage(error)),
 })
+
+// One report per batch, named by its latest test.
+const myReports = computed(() => [
+	...new Map(
+		[...(results.value ?? [])].reverse().map((r) => [r.batch, r])
+	).values(),
+])
 
 // The server says who is staff: it refuses the list to everyone else.
 const examList = createResource({

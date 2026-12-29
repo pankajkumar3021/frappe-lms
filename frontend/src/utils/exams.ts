@@ -35,6 +35,7 @@ export type ExamResult = {
 	exam: string
 	title: string
 	exam_date: string
+	batch: string
 	member: string
 	member_name: string
 	absent: boolean
@@ -49,4 +50,10 @@ export type ExamResult = {
 export function markText(mark: SectionMark): string {
 	if (mark.state === 'Scored') return `${mark.score} / ${mark.max_marks}`
 	return mark.state === 'Not Taken' ? __('Not taken') : '–'
+}
+
+export function shortMark(mark: SectionMark, absent: boolean): string {
+	if (absent) return 'AB'
+	if (mark.state === 'Scored') return String(mark.score)
+	return mark.state === 'Not Taken' ? 'NT' : '–'
 }

@@ -1,0 +1,14 @@
+/* Loaded with the report pages and acts only while one is on screen. */
+@media print {
+	body:has(.printable-report) aside,
+	body:has(.printable-report) nav,
+	body:has(.printable-report) header {
+		display: none !important;
+	}
+
+	/* The app scrolls inside fixed-height boxes, which would print one screen. */
+	body:has(.printable-report) :has(.printable-report) {
+		height: auto !important;
+		overflow: visible !important;
+	}
+}

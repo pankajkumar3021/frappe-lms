@@ -132,6 +132,7 @@ def _sheet(exam) -> dict:
 		rows.append({"member": user.name, "member_name": user.full_name, "absent": absent, "marks": cells})
 	return {
 		"exam": exam.name,
+		"batch": exam.batch,
 		"title": exam.title,
 		"status": exam.status,
 		"return_note": exam.return_note,

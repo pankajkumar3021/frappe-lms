@@ -51,6 +51,7 @@ function sheet(overrides: Record<string, unknown> = {}) {
 	const pending = { state: 'Pending', score: null }
 	return {
 		exam: 'e1',
+		batch: 'b1',
 		title: 'January test',
 		status: 'Draft',
 		return_note: null,
@@ -84,6 +85,16 @@ async function render(data = sheet()) {
 	const router = createRouter({
 		history: createMemoryHistory(),
 		routes: [
+			{
+				path: '/tests/progress/:batchName/:member',
+				name: 'ProgressReport',
+				component: { template: '<div/>' },
+			},
+			{
+				path: '/tests/:examName/print',
+				name: 'MarkList',
+				component: { template: '<div/>' },
+			},
 			{ path: '/tests', name: 'Exams', component: { template: '<div/>' } },
 			{
 				path: '/tests/:examName',

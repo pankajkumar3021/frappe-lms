@@ -579,7 +579,13 @@ const getSidebarItems = (forMobile = false) => {
 					label: 'Tests',
 					icon: 'ClipboardCheck',
 					to: 'Exams',
-					activeFor: ['Exams', 'NewExam', 'ExamMarks'],
+					activeFor: [
+						'Exams',
+						'NewExam',
+						'ExamMarks',
+						'MarkList',
+						'ProgressReport',
+					],
 					condition: () => {
 						return userResource?.data
 					},

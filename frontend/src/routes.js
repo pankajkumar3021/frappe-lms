@@ -103,6 +103,18 @@ export const routes = [
 		props: true,
 	},
 	{
+		path: '/tests/:examName/print',
+		name: 'MarkList',
+		component: () => import('@/pages/Exams/MarkList.vue'),
+		props: true,
+	},
+	{
+		path: '/tests/progress/:batchName/:member',
+		name: 'ProgressReport',
+		component: () => import('@/pages/Exams/ProgressReport.vue'),
+		props: true,
+	},
+	{
 		path: '/batches/details/:batchName',
 		redirect: (to) => `/batches/${to.params.batchName}`,
 	},

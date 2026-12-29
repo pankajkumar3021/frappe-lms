@@ -61,6 +61,11 @@ async function render(component: any) {
 				name: 'ExamMarks',
 				component: { template: '<div/>' },
 			},
+			{
+				path: '/tests/progress/:batchName/:member',
+				name: 'ProgressReport',
+				component: { template: '<div/>' },
+			},
 		],
 	})
 	router.push('/tests')
@@ -91,6 +96,8 @@ describe('tests list', () => {
 		server.data[MINE] = [
 			{
 				exam: 'e1',
+				batch: 'b1',
+				member: 's@x.com',
 				title: 'January test',
 				exam_date: '2027-01-10',
 				absent: false,

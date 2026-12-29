@@ -3,6 +3,12 @@
 		<template #actions>
 			<template v-if="sheet">
 				<Button
+					v-if="sheet.status === 'Published'"
+					:route="{ name: 'MarkList', params: { examName } }"
+				>
+					{{ __('Mark list') }}
+				</Button>
+				<Button
 					v-if="sheet.can_edit"
 					variant="solid"
 					:disabled="!dirty"
@@ -95,14 +101,23 @@
 				</thead>
 				<tbody>
 					<tr v-for="row in sheet.rows" :key="row.member" class="border-b">
-						<td class="py-1 pe-4 text-ink-gray-9">{{ row.member_name }}</td>
+						<td class="py-1 pe-4">
+							<router-link
+								class="text-ink-gray-9 hover:underline"
+								:to="{
+									name: 'ProgressReport',
+									params: { batchName: sheet.batch, member: row.member },
+								}"
+							>
+								{{ row.member_name }}
+							</router-link>
+						</td>
 						<td class="px-2 py-1 text-center">
-							<input
-								type="checkbox"
+							<Checkbox
 								:aria-label="`${row.member_name}, ${__('Absent')}`"
-								:checked="isAbsent(row)"
+								:model-value="isAbsent(row)"
 								:disabled="!sheet.can_edit"
-								@change="setAbsent(row, $event)"
+								@update:model-value="setAbsent(row, $event)"
 							/>
 						</td>
 						<td
@@ -132,7 +147,14 @@
 </template>
 
 <script setup lang="ts">
-import { Badge, Button, createResource, toast, usePageMeta } from 'frappe-ui'
+import {
+	Badge,
+	Button,
+	Checkbox,
+	createResource,
+	toast,
+	usePageMeta,
+} from 'frappe-ui'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -147,6 +169,7 @@ type Row = {
 	marks: Record<string, MarkCell>
 }
 type Sheet = {
+	batch: string
 	title: string
 	status: ExamStatus
 	return_note: string | null
@@ -195,8 +218,7 @@ function setValue(row: Row, subject: string, event: Event) {
 	else values.set(key, { change: { member: row.member, subject, value } })
 }
 
-function setAbsent(row: Row, event: Event) {
-	const absent = (event.target as HTMLInputElement).checked
+function setAbsent(row: Row, absent: boolean) {
 	const key = keyOf(row.member)
 	if (absent === row.absent) values.delete(key)
 	else values.set(key, { change: { member: row.member, absent } })

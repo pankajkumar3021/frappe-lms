@@ -124,6 +124,7 @@ class TestMarks(MarksTestCase):
 		self.assertEqual(marks["Maths"], {"state": "Scored", "score": 0})
 		self.assertEqual(marks["English"]["state"], "Pending")
 		self.assertEqual(sheet["missing"], 7)
+		self.assertEqual(sheet["batch"], self.batch)
 
 	def test_not_taken_absent_and_clearing(self):
 		self.save(self.instructor, [cell(self.s1, "Maths", "NT"), cell(self.s1, "English", "12.5")])
