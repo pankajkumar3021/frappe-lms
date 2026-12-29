@@ -1,7 +1,16 @@
 import frappe
 
+from lms.lms.doctype.lms_exam_result.lms_exam_result import result_name
 from lms.lms.exam_split import seed_exam_split
-from lms.lms.exams import create_exam, get_marks_sheet, list_exams, save_marks
+from lms.lms.exams import (
+	approve_exam,
+	create_exam,
+	get_marks_sheet,
+	list_exams,
+	return_exam,
+	save_marks,
+	submit_exam,
+)
 from lms.lms.raven_chat import ensure_chat_admin_role
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -143,3 +152,103 @@ class TestMarks(MarksTestCase):
 		doc.sections[0].max_marks = 50
 		with self.assertRaises(frappe.ValidationError):
 			doc.save()
+
+
+SUBJECTS = ("English", "Maths", "Science", "Social Science")
+
+
+class PublishingTestCase(MarksTestCase):
+	def fill(self, scores=None, exam=None):
+		scores = scores or {self.s1: 20, self.s2: 10}
+		cells = [cell(m, subject, str(v)) for m, v in scores.items() for subject in SUBJECTS]
+		self.save(self.instructor, cells, exam)
+
+	def publish(self, scores=None, exam=None):
+		self.fill(scores, exam)
+		as_user(self.instructor, submit_exam, exam or self.exam)
+		as_user(self.admin, approve_exam, exam or self.exam)
+
+	def snap(self, member, exam=None):
+		name = result_name(exam or self.exam, member)
+		value = frappe.db.get_value("LMS Exam Result", name, "published_snapshot")
+		return frappe.parse_json(value) if value else None
+
+	def score(self, member, subject):
+		return next(s["score"] for s in self.snap(member)["sections"] if s["subject"] == subject)
+
+	def status(self):
+		return frappe.db.get_value("LMS Exam", self.exam, "status")
+
+
+class TestApproval(PublishingTestCase):
+	def test_submit_needs_every_cell(self):
+		with self.assertRaises(frappe.ValidationError):
+			as_user(self.instructor, submit_exam, self.exam)
+
+	def test_teacher_cannot_approve(self):
+		self.fill()
+		as_user(self.instructor, submit_exam, self.exam)
+		for user in (self.instructor, self.s1):
+			with self.assertRaises(frappe.PermissionError):
+				as_user(user, approve_exam, self.exam)
+		self.assertIsNone(self.snap(self.s1))
+
+	def test_only_awaiting_tests_are_approved_and_they_are_frozen(self):
+		self.fill()
+		with self.assertRaises(frappe.ValidationError):
+			as_user(self.admin, approve_exam, self.exam)
+		as_user(self.instructor, submit_exam, self.exam)
+		with self.assertRaises(frappe.ValidationError):
+			self.save(self.instructor, [cell(self.s1, "Maths", "1")])
+
+	def test_approval_publishes_totals_rank_and_change(self):
+		self.publish()
+		first = self.snap(self.s1)
+		self.assertEqual((first["total"], first["out_of"], first["percentage"]), (80, 100, 80.0))
+		self.assertEqual((first["rank"], self.snap(self.s2)["rank"]), (1, 2))
+		self.assertIsNone(first["change"])
+		second = self.new_exam(date="2027-02-10")
+		self.publish({self.s1: 22.5, self.s2: 22.5}, second)
+		self.assertEqual(self.snap(self.s1, second)["change"], 10.0)
+		self.assertEqual((self.snap(self.s1, second)["rank"], self.snap(self.s2, second)["rank"]), (1, 1))
+
+	def test_not_taken_and_absent(self):
+		self.fill()
+		self.save(self.instructor, [cell(self.s1, "Science", "NT"), {"member": self.s2, "absent": True}])
+		as_user(self.instructor, submit_exam, self.exam)
+		as_user(self.admin, approve_exam, self.exam)
+		self.assertEqual((self.snap(self.s1)["total"], self.snap(self.s1)["out_of"]), (60, 75))
+		absent = self.snap(self.s2)
+		self.assertEqual((absent["absent"], absent["total"], absent["rank"]), (True, None, None))
+
+	def test_correction_keeps_old_value_until_reapproved(self):
+		self.publish()
+		self.save(self.instructor, [cell(self.s1, "Maths", "25")])
+		self.assertEqual(self.status(), "Draft")
+		self.assertEqual(self.score(self.s1, "Maths"), 20)
+		as_user(self.instructor, submit_exam, self.exam)
+		as_user(self.admin, return_exam, self.exam, "check")
+		self.assertEqual(self.status(), "Draft")
+		self.assertEqual(frappe.db.get_value("LMS Exam", self.exam, "return_note"), "check")
+		self.assertEqual(self.score(self.s1, "Maths"), 20)
+		as_user(self.instructor, submit_exam, self.exam)
+		as_user(self.admin, approve_exam, self.exam)
+		self.assertEqual(self.score(self.s1, "Maths"), 25)
+
+	def test_new_student_blocks_submit_and_approval(self):
+		self.fill()
+		as_user(self.instructor, submit_exam, self.exam)
+		self._create_batch_enrollment(self.outsider, self.batch)
+		with self.assertRaisesRegex(frappe.ValidationError, "Outsider"):
+			as_user(self.admin, approve_exam, self.exam)
+		as_user(self.admin, return_exam, self.exam, "new student")
+		with self.assertRaisesRegex(frappe.ValidationError, "Outsider"):
+			as_user(self.instructor, submit_exam, self.exam)
+
+	def test_departed_student_is_ignored(self):
+		self.fill({self.s1: 20})
+		frappe.db.delete("LMS Batch Enrollment", {"batch": self.batch, "member": self.s2})
+		as_user(self.instructor, submit_exam, self.exam)
+		as_user(self.admin, approve_exam, self.exam)
+		self.assertIsNotNone(self.snap(self.s1))
+		self.assertIsNone(self.snap(self.s2))

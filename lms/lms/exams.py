@@ -198,3 +198,117 @@ def save_marks(exam: str, cells: list | str) -> dict:
 		doc.status = "Draft"
 		doc.save(ignore_permissions=True)
 	return _sheet(doc)
+
+
+def _require_complete(exam):
+	"""Every enrolled student is marked, absent or excused in every section."""
+	sheet = _sheet(exam)
+	if not sheet["rows"]:
+		frappe.throw(_("This batch has no students."))
+	unmarked = [
+		row["member_name"]
+		for row in sheet["rows"]
+		if not row["absent"] and any(cell["state"] == "Pending" for cell in row["marks"].values())
+	]
+	if unmarked:
+		frappe.throw(_("Marks are missing for {0}.").format(", ".join(unmarked)))
+
+
+def _require_approver():
+	if not can_approve_exam():
+		frappe.throw(_("Only an admin can approve test results."), frappe.PermissionError)
+
+
+def _require_status(exam, *allowed: str):
+	if exam.status not in allowed:
+		frappe.throw(_("This cannot be done while the test is {0}.").format(_(exam.status)))
+
+
+@frappe.whitelist(methods=["POST"])
+def submit_exam(exam: str) -> None:
+	doc = _lock_exam(exam)
+	_require_status(doc, "Draft", "Announced")
+	_require_complete(doc)
+	doc.status = "Awaiting Approval"
+	doc.return_note = None
+	doc.save(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def return_exam(exam: str, note: str) -> None:
+	_require_approver()
+	doc = _lock_exam(exam)
+	_require_status(doc, "Awaiting Approval")
+	doc.status = "Draft"
+	doc.return_note = note
+	doc.save(ignore_permissions=True)
+
+
+def _summary(exam, result) -> dict:
+	"""One student's marks and totals, as they would be published now."""
+	absent = bool(result.absent)
+	cells = _cells(exam, result)
+	sections = [
+		{"subject": s.subject, "max_marks": s.max_marks, **cells[s.subject]} for s in exam.sections
+	]
+	scored = [] if absent else [s for s in sections if s["state"] == "Scored"]
+	out_of = sum(s["max_marks"] for s in scored)
+	total = sum(s["score"] for s in scored) if scored else None
+	return {
+		"sections": sections,
+		"absent": absent,
+		"total": total,
+		"out_of": out_of,
+		"percentage": round(total * 100 / out_of, 2) if out_of else None,
+		"rank": None,
+		"change": None,
+	}
+
+
+def _previous_percentage(exam, member: str) -> float | None:
+	"""The approved percentage of the student's last monthly test before this one."""
+	earlier = frappe.get_all(
+		"LMS Exam",
+		{"batch": exam.batch, "kind": "Monthly", "exam_date": ("<", exam.exam_date)},
+		pluck="name",
+		order_by="exam_date desc, creation desc",
+	)
+	for name in earlier:
+		value = frappe.db.get_value("LMS Exam Result", result_name(name, member), "published_snapshot")
+		percentage = frappe.parse_json(value).get("percentage") if value else None
+		if percentage is not None:
+			return percentage
+	return None
+
+
+@frappe.whitelist(methods=["POST"])
+def approve_exam(exam: str) -> None:
+	"""Publish: copy each result into the snapshot that students and reports read."""
+	_require_approver()
+	doc = _lock_exam(exam)
+	_require_status(doc, "Awaiting Approval")
+	# Again, since a student may have joined the batch after it was submitted.
+	_require_complete(doc)
+
+	results = _results(doc.name)
+	enrolled = [user.name for user in _enrolled(doc.batch)]
+	summaries = {member: _summary(doc, results[member]) for member in enrolled}
+	ranked = [s["percentage"] for s in summaries.values() if s["percentage"] is not None]
+	now = frappe.utils.now_datetime()
+	for member, summary in summaries.items():
+		if summary["percentage"] is not None:
+			summary["rank"] = 1 + sum(other > summary["percentage"] for other in ranked)
+			previous = _previous_percentage(doc, member) if doc.kind == "Monthly" else None
+			if previous is not None:
+				summary["change"] = round(summary["percentage"] - previous, 2)
+		result = results[member]
+		result.published_snapshot = frappe.as_json(summary)
+		result.published_on = now
+		result.save(ignore_permissions=True)
+
+	doc.status = "Published"
+	doc.return_note = None
+	doc.approved_by = frappe.session.user
+	doc.approved_on = now
+	doc.flags.approving = True
+	doc.save(ignore_permissions=True)
