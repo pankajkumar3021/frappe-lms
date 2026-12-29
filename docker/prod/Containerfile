@@ -73,6 +73,17 @@ RUN --mount=type=cache,target=/home/frappe/.cache/yarn,uid=1000,gid=1000 \
  && echo "${LMS_VERSION}" > /home/frappe/frappe-bench/.lms-version \
  && cp sites/apps.txt apps.txt.image
 
+# Disha, the Gradex assistant (gradex_agent). Its source is the main branch of the gradex-disha
+# repository; scripts/deploy/deploy.sh puts it under docker/prod/apps in the build context.
+# It comes after the other apps so that adding it does not disturb their cached layers. A site that has the app
+# installed needs it in every later image: without it the site answers with error 500.
+COPY --chown=frappe:frappe lms-src/docker/prod/apps/gradex_agent /home/frappe/frappe-bench/apps/gradex_agent
+RUN cd frappe-bench \
+ && ./env/bin/python -m pip install --quiet -e apps/gradex_agent \
+ && { [ -z "$(tail -c1 sites/apps.txt)" ] || echo >> sites/apps.txt; } \
+ && echo gradex_agent >> sites/apps.txt \
+ && cp sites/apps.txt apps.txt.image
+
 # Clean up: build-only Node toolchains (assets are already built), dependency caches and Git
 # history are not needed at run time. apps/frappe/node_modules stays: socketio needs socket.io.
 # The Node install is the one the node on the PATH resolves to, copied with its links dereferenced.
@@ -128,7 +139,7 @@ WORKDIR /home/frappe/frappe-bench
 RUN node --version \
  && mariadb --version \
  && node -e "require('/home/frappe/frappe-bench/apps/frappe/node_modules/socket.io')" \
- && python -c "import frappe, MySQLdb, raven, raven_integration; print('frappe', frappe.__version__, 'raven', raven.__version__)" \
+ && python -c "import frappe, MySQLdb, raven, raven_integration, gradex_agent.hooks; print('frappe', frappe.__version__, 'raven', raven.__version__)" \
  && bench --version \
  && nginx -v \
  && test -f sites/assets/assets.json \
