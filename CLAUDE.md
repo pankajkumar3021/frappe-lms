@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Project conventions (access checks, `__()`/`_()` translation, sibling-checking on bug fixes, PR and commit rules) are in `AGENTS.md`. This file covers how to run things and how the pieces fit together.
+Project conventions are in `AGENTS.md`. Two that are easy to miss: access checks go through `lms/lms/permissions.py` helpers rather than inline role checks, and user-visible text is wrapped in `__()` (Vue) or `_()` (Python) for translation. Fixing a bug also means checking its siblings (see `AGENTS.md`). This file covers how to run things and how the pieces fit together.
 
 ## Commands
 
@@ -35,6 +35,8 @@ npx playwright test e2e/quiz.spec.ts        # one spec; needs the bench at http:
 ```
 `e2e/global.setup.ts` creates the authenticated state that the `e2e` project depends on.
 
+**Other directories**: `.guard/` holds the pull request review rules (`rules.md`), which apply on top of `AGENTS.md`. `docs/superpowers/` holds design specs and implementation plans for features. `skills/frappe-learning/` is a product-explainer skill for AI assistants.
+
 **Lint and format**: pre-commit runs ruff (lint and format, tab indent, line length 110), prettier and eslint on staged files. Run `pre-commit run --all-files` to check everything. A hook that rewrites a file fails the commit, so stage the rewritten file and commit again.
 
 **Environment**: Python 3.14 (`pyproject.toml`), Node 24 or later (root `package.json`). `frontend/node_modules/@framework/ui` must be a symlink to `apps/frappe/ui`. `package.json`'s `link:../../frappe/ui` only resolves from a bench, and `vite.config.js` throws with the fix command when it does not. Git worktrees hit this, so re-link by hand there.
@@ -44,7 +46,7 @@ npx playwright test e2e/quiz.spec.ts        # one spec; needs the bench at http:
 **Two halves, one app.** The Frappe backend in `lms/` owns data, permissions and business rules. A Vue 3 SPA in `frontend/` (built with frappe-ui) is served at `/lms` through `lms/www/_lms.html`. The SPA calls the backend by dotted method path (`call('lms.lms.utils.get_lesson')`, `createResource({ url: 'lms.lms.api.get_badges' })`), so the method name is the contract between the two halves. A grep for a method name finds both ends.
 
 **Backend layers**
-- `lms/lms/doctype/` (72 DocTypes): controllers hold validation and state changes. The lesson controller is `lms/lms/doctype/course_lesson/course_lesson.py`, with its tests beside it.
+- `lms/lms/doctype/` (74 DocTypes): controllers hold validation and state changes. The lesson controller is `lms/lms/doctype/course_lesson/course_lesson.py`, with its tests beside it.
 - `lms/lms/api.py`: whitelisted entry points for writes and most actions.
 - `lms/lms/utils.py`: read paths for lists and pages (course outlines, lessons, quizzes, progress). The frontend reads most pages through these.
 - `lms/lms/permissions.py`: the single access-control layer for courses, batches, lessons, assessments and lesson media. Permission hooks in `lms/hooks.py` (`permission_query_conditions`, `has_permission`, `has_website_permission`) route to it, so a check written inline in one place drifts from the rest.
@@ -58,7 +60,7 @@ npx playwright test e2e/quiz.spec.ts        # one spec; needs the bench at http:
 - Forms such as course, chapter, batch and enrollment open as child routes, handled by `composables/useFormRoute.ts`. Closing a form pops history only if the form itself pushed the entry, so a deep link is not broken.
 - `frontend/src/pages/` holds one component per route. Shared pieces live in `components/`, shared logic in `composables/`, and session, user and settings state in `stores/` (Pinia).
 - Real-time updates go through `socket.io-client` (`src/socket.js`); the app provides `$socket`, `$user` and `$allUsers` to components.
-- `frontend/src/tests/` holds about 250 Vitest suites, many of them mount tests and a11y checks; `setupFiles` registers the `v-safe-html` directive the way `main.js` does.
+- `frontend/src/tests/` holds about 270 Vitest suites, many of them mount tests and a11y checks; `setupFiles` registers the `v-safe-html` directive the way `main.js` does.
 
 **Concurrency.** Enrollment, lesson locking and other counts that must not race use `lms/lms/locking.py` (`locked_count`, `locked_get_all`). They take row locks, so call them after the transaction's own insert and filter on indexed columns, or they can deadlock.
 
