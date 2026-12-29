@@ -57,3 +57,8 @@ export function shortMark(mark: SectionMark, absent: boolean): string {
 	if (mark.state === 'Scored') return String(mark.score)
 	return mark.state === 'Not Taken' ? 'NT' : '–'
 }
+
+/** A resource reports a failure to onError and then rejects as well. */
+export const handled = (request: unknown) => {
+	Promise.resolve(request).catch(() => {})
+}

@@ -99,6 +99,7 @@ import { computed, reactive, ref } from 'vue'
 import FormShell from '@/components/FormShell.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import { resourceErrorMessage } from '@/utils/resource'
+import { handled } from '@/utils/exams'
 
 const { close } = useFormRoute({ name: 'Exams' })
 
@@ -133,7 +134,7 @@ function save() {
 		toast.error(__('Batch, title and date are required.'))
 		return
 	}
-	creator.submit({
+	const request = creator.submit({
 		...exam,
 		...(exam.kind === 'Monthly'
 			? {}
@@ -144,5 +145,6 @@ function save() {
 					})),
 			  }),
 	})
+	handled(request)
 }
 </script>

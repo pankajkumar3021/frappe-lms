@@ -21,7 +21,7 @@
 					v-if="canSubmit"
 					:disabled="dirty || sheet.missing > 0"
 					:loading="submitter.loading"
-					@click="submitter.submit({ exam: examName })"
+					@click="handled(submitter.submit({ exam: examName }))"
 				>
 					{{ __('Submit') }}
 				</Button>
@@ -30,7 +30,7 @@
 					<Button
 						variant="solid"
 						:loading="approver.loading"
-						@click="approver.submit({ exam: examName })"
+						@click="handled(approver.submit({ exam: examName }))"
 					>
 						{{ __('Approve') }}
 					</Button>
@@ -160,7 +160,12 @@ import { onBeforeRouteLeave } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { sessionStore } from '@/stores/session'
 import { resourceErrorMessage } from '@/utils/resource'
-import { statusTheme, type ExamStatus, type MarkCell } from '@/utils/exams'
+import {
+	handled,
+	statusTheme,
+	type ExamStatus,
+	type MarkCell,
+} from '@/utils/exams'
 
 type Row = {
 	member: string
@@ -232,7 +237,7 @@ const loader = createResource({
 	onError: (error: unknown) =>
 		(errorMessage.value = resourceErrorMessage(error)),
 })
-const reload = () => loader.fetch({ exam: props.examName })
+const reload = () => handled(loader.fetch({ exam: props.examName }))
 reload()
 
 // What is on its way to the server. A cell retyped meanwhile stays unsaved.
@@ -251,10 +256,12 @@ const saver = createResource({
 
 function save() {
 	sending = [...values].map(([key, edit]) => [key, edit.change])
-	saver.submit({
-		exam: props.examName,
-		cells: sending.map(([, change]) => change),
-	})
+	handled(
+		saver.submit({
+			exam: props.examName,
+			cells: sending.map(([, change]) => change),
+		})
+	)
 }
 
 const afterDecision = {
@@ -278,7 +285,7 @@ const returner = createResource({
 	...afterDecision,
 })
 const sendBack = () =>
-	returner.submit({ exam: props.examName, note: note.value.trim() })
+	handled(returner.submit({ exam: props.examName, note: note.value.trim() }))
 
 const canSubmit = computed(() =>
 	['Draft', 'Announced'].includes(sheet.value?.status ?? '')

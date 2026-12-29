@@ -43,17 +43,16 @@
 
 		<template v-else-if="results">
 			<div v-if="results.length" class="mb-4 flex flex-wrap gap-4">
-				<router-link
+				<Button
 					v-for="report in myReports"
 					:key="report.batch"
-					class="text-base text-ink-blue-3 hover:underline"
-					:to="{
+					:route="{
 						name: 'ProgressReport',
 						params: { batchName: report.batch, member: report.member },
 					}"
 				>
 					{{ __('Progress report') }}: {{ report.title }}
-				</router-link>
+				</Button>
 			</div>
 			<div v-if="!results.length" class="text-base text-ink-gray-6">
 				{{ __('No results yet.') }}
@@ -116,6 +115,7 @@ import { openFormRoute } from '@/composables/useFormRoute'
 import { sessionStore } from '@/stores/session'
 import { resourceErrorMessage } from '@/utils/resource'
 import {
+	handled,
 	markText,
 	statusTheme,
 	type ExamListRow,
@@ -153,17 +153,17 @@ const examList = createResource({
 		exams.value = data
 	},
 	onError: (error: { exc_type?: string }) => {
-		if (error?.exc_type === 'PermissionError') myResults.fetch()
+		if (error?.exc_type === 'PermissionError') handled(myResults.fetch())
 		else errorMessage.value = resourceErrorMessage(error)
 	},
 })
-examList.fetch()
+handled(examList.fetch())
 
 // The create form is a child route, so this page stays mounted behind it.
 watch(
 	() => route.name,
 	(name, previous) => {
-		if (name === 'Exams' && previous === 'NewExam') examList.reload()
+		if (name === 'Exams' && previous === 'NewExam') handled(examList.reload())
 	}
 )
 

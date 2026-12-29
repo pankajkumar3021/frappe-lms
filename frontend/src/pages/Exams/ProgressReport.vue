@@ -64,7 +64,7 @@ import { computed, ref } from 'vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { sessionStore } from '@/stores/session'
 import { resourceErrorMessage } from '@/utils/resource'
-import { markText, type ExamResult } from '@/utils/exams'
+import { handled, markText, type ExamResult } from '@/utils/exams'
 import '@/styles/printReport.css'
 
 type Report = {
@@ -79,12 +79,14 @@ const { brand } = sessionStore()
 const report = ref<Report | null>(null)
 const errorMessage = ref('')
 
-createResource({
-	url: 'lms.lms.exams.progress_report',
-	onSuccess: (data: Report) => (report.value = data),
-	onError: (error: unknown) =>
-		(errorMessage.value = resourceErrorMessage(error)),
-}).fetch({ member: props.member, batch: props.batchName })
+handled(
+	createResource({
+		url: 'lms.lms.exams.progress_report',
+		onSuccess: (data: Report) => (report.value = data),
+		onError: (error: unknown) =>
+			(errorMessage.value = resourceErrorMessage(error)),
+	}).fetch({ member: props.member, batch: props.batchName })
+)
 
 const print = () => window.print()
 const formatDate = (date: string) => dayjs(date).format('DD MMM YYYY')

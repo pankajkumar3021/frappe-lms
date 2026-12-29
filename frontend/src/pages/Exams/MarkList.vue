@@ -64,7 +64,7 @@ import { computed, ref } from 'vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { sessionStore } from '@/stores/session'
 import { resourceErrorMessage } from '@/utils/resource'
-import { shortMark, type ExamResult } from '@/utils/exams'
+import { handled, shortMark, type ExamResult } from '@/utils/exams'
 import '@/styles/printReport.css'
 
 type MarkListData = {
@@ -81,12 +81,14 @@ const { brand } = sessionStore()
 const list = ref<MarkListData | null>(null)
 const errorMessage = ref('')
 
-createResource({
-	url: 'lms.lms.exams.mark_list',
-	onSuccess: (data: MarkListData) => (list.value = data),
-	onError: (error: unknown) =>
-		(errorMessage.value = resourceErrorMessage(error)),
-}).fetch({ exam: props.examName })
+handled(
+	createResource({
+		url: 'lms.lms.exams.mark_list',
+		onSuccess: (data: MarkListData) => (list.value = data),
+		onError: (error: unknown) =>
+			(errorMessage.value = resourceErrorMessage(error)),
+	}).fetch({ exam: props.examName })
+)
 
 const print = () => window.print()
 const formatDate = (date: string) => dayjs(date).format('DD MMM YYYY')

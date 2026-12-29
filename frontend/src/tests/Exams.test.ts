@@ -22,6 +22,7 @@ vi.mock('frappe-ui', async () => {
 					server.calls.push({ url: options.url, params })
 					if (options.url in server.errors) {
 						options.onError?.(server.errors[options.url])
+						return Promise.reject(server.errors[options.url])
 					} else if (options.url in server.data) {
 						resource.data = server.data[options.url]
 						options.onSuccess?.(resource.data)
