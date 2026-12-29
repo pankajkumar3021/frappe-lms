@@ -6,11 +6,11 @@ export type ExamStatus =
 
 export const statusTheme: Record<
 	ExamStatus,
-	'gray' | 'blue' | 'orange' | 'green'
+	'gray' | 'blue' | 'amber' | 'green'
 > = {
 	Draft: 'gray',
 	Announced: 'blue',
-	'Awaiting Approval': 'orange',
+	'Awaiting Approval': 'amber',
 	Published: 'green',
 }
 

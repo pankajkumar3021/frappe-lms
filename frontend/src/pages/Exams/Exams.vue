@@ -21,7 +21,10 @@
 			</div>
 			<ul v-else class="divide-y">
 				<li v-for="exam in exams" :key="exam.name">
-					<div class="flex items-center justify-between gap-3 py-3">
+					<router-link
+						:to="{ name: 'ExamMarks', params: { examName: exam.name } }"
+						class="flex items-center justify-between gap-3 py-3 hover:bg-surface-gray-1"
+					>
 						<div class="min-w-0">
 							<div class="truncate text-base-medium text-ink-gray-9">
 								{{ exam.title }}
@@ -33,7 +36,7 @@
 						<Badge :theme="statusTheme[exam.status]">
 							{{ __(exam.status) }}
 						</Badge>
-					</div>
+					</router-link>
 				</li>
 			</ul>
 		</template>

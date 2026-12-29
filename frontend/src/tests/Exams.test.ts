@@ -56,6 +56,11 @@ async function render(component: any) {
 		history: createMemoryHistory(),
 		routes: [
 			{ path: '/tests', name: 'Exams', component: { template: '<div/>' } },
+			{
+				path: '/tests/:examName',
+				name: 'ExamMarks',
+				component: { template: '<div/>' },
+			},
 		],
 	})
 	router.push('/tests')

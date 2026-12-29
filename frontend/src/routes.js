@@ -97,6 +97,12 @@ export const routes = [
 		],
 	},
 	{
+		path: '/tests/:examName',
+		name: 'ExamMarks',
+		component: () => import('@/pages/Exams/ExamMarks.vue'),
+		props: true,
+	},
+	{
 		path: '/batches/details/:batchName',
 		redirect: (to) => `/batches/${to.params.batchName}`,
 	},
