@@ -783,6 +783,23 @@ def is_chat_student(user: str | None = None) -> bool:
 	return not frappe.db.exists("Has Role", {"parent": user, "role": ("in", CHAT_STAFF_ROLES)})
 
 
+def can_approve_exam(user: str | None = None) -> bool:
+	"""Who approves test results for students to see: a site administrator, a Moderator,
+	or the site's Admin role."""
+	user = user or frappe.session.user
+	return (
+		is_site_administrator(user)
+		or bool(has_moderator_role(user))
+		or CHAT_ADMIN_ROLE in frappe.get_roles(user)
+	)
+
+
+def can_work_exam(batch: str | None, *, user: str | None = None) -> bool:
+	"""Who creates tests for a batch and enters marks: its instructors and the approvers."""
+	user = user or frappe.session.user
+	return can_approve_exam(user) or can_instruct_batch(batch, user=user)
+
+
 # Who works the Student Registration follow-up list. Course Creators are not team.
 REGISTRATION_TEAM_ROLES = ("Moderator", CHAT_ADMIN_ROLE, "System Manager")
 
