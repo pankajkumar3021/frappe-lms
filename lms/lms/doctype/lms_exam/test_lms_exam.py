@@ -4,6 +4,7 @@ from lms.lms.exam_split import seed_exam_split
 from lms.lms.exams import (
 	approve_exam,
 	create_exam,
+	delete_exam,
 	exam_batches,
 	get_marks_sheet,
 	list_exams,
@@ -14,6 +15,7 @@ from lms.lms.exams import (
 	return_exam,
 	save_marks,
 	submit_exam,
+	update_exam,
 )
 from lms.lms.raven_chat import ensure_chat_admin_role
 from lms.lms.test_helpers import BaseTestUtils
@@ -367,3 +369,67 @@ class TestReviewFindings(PublishingTestCase):
 	def test_deleting_a_batch_with_tests_is_explained(self):
 		with self.assertRaisesRegex(frappe.LinkExistsError, "has tests"):
 			frappe.delete_doc("LMS Batch", self.batch)
+
+
+class TestEditAndDelete(PublishingTestCase):
+	def edit(self, user, title="January test", date="2027-01-12", syllabus="Ch 1-3"):
+		return as_user(user, update_exam, self.exam, title, date, syllabus)
+
+	def delete(self, user):
+		return as_user(user, delete_exam, self.exam)
+
+	def test_teacher_edits_title_date_and_syllabus(self):
+		self.edit(self.instructor, title="  January test ")
+		sheet = as_user(self.instructor, get_marks_sheet, self.exam)
+		self.assertEqual(
+			(sheet["title"], str(sheet["exam_date"]), sheet["syllabus"]),
+			("January test", "2027-01-12", "Ch 1-3"),
+		)
+
+	def test_title_and_date_are_required(self):
+		for title, date in (("  ", "2027-01-12"), ("Jan", "")):
+			with self.assertRaises(frappe.ValidationError):
+				self.edit(self.instructor, title=title, date=date)
+
+	def test_students_cannot_edit_or_delete(self):
+		for user in (self.s1, self.outsider):
+			with self.assertRaises(frappe.PermissionError):
+				self.edit(user)
+			with self.assertRaises(frappe.PermissionError):
+				self.delete(user)
+
+	def test_only_an_admin_edits_a_submitted_or_published_test(self):
+		self.fill()
+		as_user(self.instructor, submit_exam, self.exam)
+		with self.assertRaises(frappe.PermissionError):
+			self.edit(self.instructor)
+		as_user(self.admin, approve_exam, self.exam)
+		self.assertFalse(as_user(self.instructor, get_marks_sheet, self.exam)["can_edit_details"])
+		with self.assertRaises(frappe.PermissionError):
+			self.edit(self.instructor)
+		self.edit(self.admin)
+		self.assertEqual(self.status(), "Published")
+
+	def test_delete_a_test_without_marks(self):
+		# A cell typed and cleared again leaves an empty result behind.
+		self.save(self.instructor, [cell(self.s1, "Maths", "5")])
+		self.save(self.instructor, [cell(self.s1, "Maths", "")])
+		self.assertTrue(as_user(self.instructor, get_marks_sheet, self.exam)["can_delete"])
+		self.delete(self.instructor)
+		self.assertFalse(frappe.db.exists("LMS Exam", self.exam))
+		self.assertEqual(frappe.db.count("LMS Exam Result", {"exam": self.exam}), 0)
+
+	def test_marks_or_absence_block_delete(self):
+		for entry in (cell(self.s1, "Maths", "0"), {"member": self.s1, "absent": True}):
+			self.exam = self.new_exam()
+			self.save(self.instructor, [entry])
+			self.assertFalse(as_user(self.instructor, get_marks_sheet, self.exam)["can_delete"])
+			with self.assertRaisesRegex(frappe.ValidationError, "marks"):
+				self.delete(self.admin)
+
+	def test_published_results_block_delete_even_when_cleared(self):
+		self.publish()
+		cells = [cell(m, subject, "") for m in (self.s1, self.s2) for subject in SUBJECTS]
+		self.save(self.instructor, cells)
+		with self.assertRaisesRegex(frappe.ValidationError, "marks"):
+			self.delete(self.admin)

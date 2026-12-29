@@ -125,6 +125,23 @@ def _cells(exam, result) -> dict:
 	return cells
 
 
+def _can_edit_details(exam) -> bool:
+	"""Once submitted, the title and date are what an admin approves and students see."""
+	return exam.status in ("Draft", "Announced") and not _was_published(exam.name) or can_approve_exam()
+
+
+def _was_published(exam: str) -> bool:
+	return bool(frappe.db.exists("LMS Exam Result", {"exam": exam, "published_on": ("is", "set")}))
+
+
+def _has_marks(results: dict) -> bool:
+	"""Whether anything would be lost with the test: a mark, an absence or an approved copy."""
+	return any(
+		result.absent or result.published_on or any(mark.state != "Pending" for mark in result.marks)
+		for result in results.values()
+	)
+
+
 def _sheet(exam) -> dict:
 	results = _results(exam.name)
 	rows, missing = [], 0
@@ -143,6 +160,10 @@ def _sheet(exam) -> dict:
 		"return_note": exam.return_note,
 		"can_edit": exam.status != "Awaiting Approval",
 		"can_approve": can_approve_exam(),
+		"can_edit_details": _can_edit_details(exam),
+		"can_delete": not _has_marks(results),
+		"exam_date": exam.exam_date,
+		"syllabus": exam.syllabus,
 		"sections": [{"subject": s.subject, "max_marks": s.max_marks} for s in exam.sections],
 		"rows": rows,
 		"missing": missing,
@@ -221,6 +242,30 @@ def save_marks(exam: str, cells: list | str) -> dict:
 		doc.status = "Draft"
 		doc.save(ignore_permissions=True)
 	return _sheet(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_exam(exam: str, title: str, exam_date: str, syllabus: str = "") -> dict:
+	doc = _lock_exam(exam)
+	if not _can_edit_details(doc):
+		frappe.throw(_("Only an admin can edit a submitted or published test."), frappe.PermissionError)
+	doc.title = title.strip()
+	doc.exam_date = exam_date
+	doc.syllabus = syllabus
+	doc.save(ignore_permissions=True)
+	return _sheet(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_exam(exam: str) -> None:
+	"""Remove a test made by mistake. One that holds marks is kept."""
+	doc = _lock_exam(exam)
+	results = _results(exam)
+	if _has_marks(results):
+		frappe.throw(_("This test has marks, so it can't be deleted."))
+	for result in results.values():
+		frappe.delete_doc("LMS Exam Result", result.name, ignore_permissions=True)
+	frappe.delete_doc("LMS Exam", doc.name, ignore_permissions=True)
 
 
 def _require_complete(exam):

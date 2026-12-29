@@ -43,6 +43,7 @@ vi.mock('@/stores/session', () => ({
 
 vi.stubGlobal('__', (text: string) => text)
 
+import { FormControl } from 'frappe-ui'
 import ExamMarks from '@/pages/Exams/ExamMarks.vue'
 
 const SHEET = 'lms.lms.exams.get_marks_sheet'
@@ -195,5 +196,63 @@ describe('marks grid', () => {
 	it('shows why a test was returned', async () => {
 		const wrapper = await render(sheet({ return_note: 'Check Maths' }))
 		expect(wrapper.text()).toContain('Check Maths')
+	})
+})
+
+describe('editing and deleting a test', () => {
+	const details = {
+		exam_date: '2027-01-10',
+		syllabus: 'Ch 1',
+		can_edit_details: true,
+		can_delete: true,
+	}
+	const sent = (url: string) => server.calls.find((c) => c.url === url)?.params
+
+	it('saves the edited title, date and syllabus', async () => {
+		const wrapper = await render(sheet(details))
+		await button(wrapper, 'Edit').trigger('click')
+		for (const [label, value] of [
+			['Title', 'February test'],
+			['Date', '2027-02-10'],
+		]) {
+			wrapper
+				.findAllComponents(FormControl)
+				.find(
+					(control: any) =>
+						control.attributes('label') === label ||
+						control.props('label') === label
+				)!
+				.vm.$emit('update:modelValue', value)
+		}
+		await flushPromises()
+		await button(wrapper, 'Save details').trigger('click')
+		expect(sent('lms.lms.exams.update_exam')).toEqual({
+			exam: 'e1',
+			title: 'February test',
+			exam_date: '2027-02-10',
+			syllabus: 'Ch 1',
+		})
+	})
+
+	it('deletes only after a yes', async () => {
+		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+		server.data['lms.lms.exams.delete_exam'] = null
+		const wrapper = await render(sheet(details))
+		await button(wrapper, 'Delete').trigger('click')
+		expect(sent('lms.lms.exams.delete_exam')).toBeUndefined()
+		confirm.mockReturnValue(true)
+		await button(wrapper, 'Delete').trigger('click')
+		await flushPromises()
+		expect(sent('lms.lms.exams.delete_exam')).toEqual({ exam: 'e1' })
+		expect(wrapper.text()).toBe('')
+		confirm.mockRestore()
+	})
+
+	it('hides Edit and Delete when the server says so', async () => {
+		const wrapper = await render(
+			sheet({ ...details, can_edit_details: false, can_delete: false })
+		)
+		expect(button(wrapper, 'Edit')).toBeUndefined()
+		expect(button(wrapper, 'Delete')).toBeUndefined()
 	})
 })

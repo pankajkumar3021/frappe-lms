@@ -2,6 +2,17 @@
 	<PageHeader :breadcrumbs="breadcrumbs">
 		<template #actions>
 			<template v-if="sheet">
+				<Button v-if="sheet.can_edit_details" @click="startEditing">
+					{{ __('Edit') }}
+				</Button>
+				<Button
+					v-if="sheet.can_delete && !dirty"
+					theme="red"
+					:loading="deleter.loading"
+					@click="remove"
+				>
+					{{ __('Delete') }}
+				</Button>
 				<Button
 					v-if="sheet.status === 'Published'"
 					:route="{ name: 'MarkList', params: { examName } }"
@@ -62,6 +73,38 @@
 				)
 			}}
 		</p>
+
+		<div v-if="editing" class="mb-4 max-w-md space-y-3">
+			<FormControl
+				v-model="details.title"
+				:label="__('Title')"
+				variant="outline"
+				autocomplete="off"
+			/>
+			<FormControl
+				v-model="details.exam_date"
+				:label="__('Date')"
+				type="date"
+				variant="outline"
+			/>
+			<FormControl
+				v-model="details.syllabus"
+				:label="__('Syllabus')"
+				type="textarea"
+				variant="outline"
+			/>
+			<div class="flex gap-2">
+				<Button
+					variant="solid"
+					:disabled="!details.title.trim() || !details.exam_date"
+					:loading="updater.loading"
+					@click="saveDetails"
+				>
+					{{ __('Save details') }}
+				</Button>
+				<Button @click="editing = false">{{ __('Cancel') }}</Button>
+			</div>
+		</div>
 
 		<div v-if="returning" class="mb-4 max-w-md space-y-2">
 			<label class="block text-sm text-ink-gray-7">
@@ -151,12 +194,13 @@ import {
 	Badge,
 	Button,
 	Checkbox,
+	FormControl,
 	createResource,
 	toast,
 	usePageMeta,
 } from 'frappe-ui'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { sessionStore } from '@/stores/session'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -180,6 +224,10 @@ type Sheet = {
 	return_note: string | null
 	can_edit: boolean
 	can_approve: boolean
+	can_edit_details: boolean
+	can_delete: boolean
+	exam_date: string
+	syllabus: string | null
 	missing: number
 	sections: { subject: string; max_marks: number }[]
 	rows: Row[]
@@ -286,6 +334,41 @@ const returner = createResource({
 })
 const sendBack = () =>
 	handled(returner.submit({ exam: props.examName, note: note.value.trim() }))
+
+const editing = ref(false)
+const details = reactive({ title: '', exam_date: '', syllabus: '' })
+
+function startEditing() {
+	if (!sheet.value) return
+	details.title = sheet.value.title
+	details.exam_date = sheet.value.exam_date
+	details.syllabus = sheet.value.syllabus ?? ''
+	editing.value = true
+}
+
+const updater = createResource({
+	url: 'lms.lms.exams.update_exam',
+	onSuccess: (data: Sheet) => {
+		sheet.value = data
+		editing.value = false
+		toast.success(__('Test updated'))
+	},
+	onError,
+})
+const saveDetails = () =>
+	handled(updater.submit({ exam: props.examName, ...details }))
+
+const router = useRouter()
+const deleter = createResource({
+	url: 'lms.lms.exams.delete_exam',
+	onSuccess: () => router.replace({ name: 'Exams' }),
+	onError,
+})
+
+function remove() {
+	if (window.confirm(__('Delete this test? This cannot be undone.')))
+		handled(deleter.submit({ exam: props.examName }))
+}
 
 const canSubmit = computed(() =>
 	['Draft', 'Announced'].includes(sheet.value?.status ?? '')
